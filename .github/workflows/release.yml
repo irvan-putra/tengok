@@ -113,6 +113,8 @@ jobs:
           VER="${{ needs.release.outputs.version }}"
           cp "dist/tengok-v${VER}.apk" "dist/tengok-v${VER}.apk.sha256" .
           cat > notes.md <<NOTES
+          tengok ${VER} is a rebuild of 0.8.0 with a new version number so the upgrade-survival check has a second signed APK. No app change. 0.8.0 stays published until the check passes. Emulator check only, not a real-phone result.
+
           tengok ${VER}: peek into any file. MIDI songs show their summary, instruments and a piano roll and play on the phone's built-in synth; images zoom; audio and video play; text reads; everything else opens in a paged hex view with a details sheet (type, size, SHA-256). Offline, no accounts, zero Android permissions, files never leave the phone.
 
           0.8.0 adds viewers for PDF (page by page on the phone's own PDF engine, no text selection or search), basic SVG (shapes, paths and text; skipped features are listed), and a text preview of Word, Excel and PowerPoint files (.docx, .xlsx, .pptx). No new permissions or libraries; older .doc/.xls/.ppt and OpenDocument files still open as hex. Password-protected PDFs and XML files that declare entities are refused. A PDF inside a ZIP opens as bytes.
