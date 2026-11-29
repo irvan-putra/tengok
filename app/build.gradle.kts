@@ -2,8 +2,8 @@ plugins {
     id("com.android.application")
 }
 
-val appVersionName = "0.8.0"
-val appVersionCode = 22
+val appVersionName = "0.8.1"
+val appVersionCode = 23
 
 base {
     archivesName.set("tengok-v$appVersionName")
