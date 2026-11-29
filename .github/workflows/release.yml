@@ -73,14 +73,13 @@ jobs:
           if "$BT/apksigner" verify --print-certs "$APK" | grep -q 'DEBUG'; then exit 1; fi
           ci/check_permissions.sh "$BT/aapt" "$APK"
           cp "$APK" "tengok-v${VER}.apk"
-          sha256sum "tengok-v${VER}.apk" | tee "tengok-v${VER}.apk.sha256"
+          sha256sum "tengok-v${VER}.apk"   # logged only; no sidecar asset, GitHub's asset digest is the checksum
       - name: Upload candidate APK for the byte check
         uses: actions/upload-artifact@v4
         with:
           name: candidate-apk
           path: |
             tengok-v${{ steps.v.outputs.version }}.apk
-            tengok-v${{ steps.v.outputs.version }}.apk.sha256
           retention-days: 1
 
   candidate-bytes:
@@ -111,7 +110,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           VER="${{ needs.release.outputs.version }}"
-          cp "dist/tengok-v${VER}.apk" "dist/tengok-v${VER}.apk.sha256" .
+          cp "dist/tengok-v${VER}.apk" .
           cat > notes.md <<NOTES
           tengok ${VER} is a rebuild of 0.8.0 with a new version number so the upgrade-survival check has a second signed APK. No app change. 0.8.0 stays published until the check passes. Emulator check only, not a real-phone result.
 
@@ -140,9 +139,9 @@ jobs:
           The built-in folder explorer lists a folder you pick once, so you can open files without leaving the app. Browsing is read-only: no delete, rename or move.
 
           Signed with the tengok key (certificate SHA-256 ${EXPECTED_CERT_SHA256}).
-          SHA-256 of the APK is in the attached .sha256 file.
+          GitHub shows the APK's SHA-256 on the release asset.
           NOTES
-          gh release create "v${VER}" "tengok-v${VER}.apk" "tengok-v${VER}.apk.sha256" \
+          gh release create "v${VER}" "tengok-v${VER}.apk" \
             --title "tengok ${VER}" --notes-file notes.md --prerelease --target "${GITHUB_SHA}"
 
   verify:
