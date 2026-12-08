@@ -87,6 +87,10 @@ voice transcribed to a PDF. Conversion itself is in scope for web and
 Android; supported pairs are always offline, originals untouched, quality
 loss stated per target.
 
+## Roadmap ideas
+
+- **Playback pill (idea).** MIDI and audio playback is the canonical Live Update case. While a song or audio file is playing or paused, show an Android 16 Live Update (promoted ongoing notification): the file name and position as the status-bar chip, with play/pause and stop actions, so playback keeps its place when you leave the viewer. It shows only during a real playback session and clears on stop. Below Android 16 it degrades to a normal media notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built.
+
 ## Building and checking
 
 ```
