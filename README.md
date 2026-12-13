@@ -7,6 +7,8 @@ the very least the raw bytes and the file's facts. Nothing is uploaded,
 ever: tengok asks for **zero Android permissions**, has no accounts and no
 network code at all.
 
+The roadmap is the [Roadmap ideas](#roadmap-ideas): one line per item, each pointing at its issue.
+
 GPL-3.0. Package `com.vanipy.tengok`. Direct APK download is on the
 [releases page](https://github.com/irvan-putra/tengok/releases); each release is signed with the tengok key.
 The trusted checksum is GitHub's per-asset digest on each release asset;
