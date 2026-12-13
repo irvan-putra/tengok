@@ -8,7 +8,7 @@ ever: tengok asks for **zero Android permissions**, has no accounts and no
 network code at all.
 
 GPL-3.0. Package `com.vanipy.tengok`. Direct APK download is on the
-[releases page](../../releases); each release is signed with the tengok key.
+[releases page](https://github.com/irvan-putra/tengok/releases); each release is signed with the tengok key.
 The trusted checksum is GitHub's per-asset digest on each release asset;
 older releases also carry a `.sha256` sidecar, kept but no longer published
 for new releases. Also listed in the [kaji gallery](https://vanipy.com/kaji/apk/).
