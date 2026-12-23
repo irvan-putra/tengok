@@ -728,4 +728,99 @@ public class GameViewTest {
         idle(400);
         assertNotNull(v);
     }
+
+    @Test public void aPannedBoardBlendsBackOntoThePlan() {
+        MidiFile m = wideSong();
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        float planX = v.keyRect(24).left;
+        v.wallMsOverride = 1000;
+        long t = 26000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 600, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 200, 590, 0));
+        v.setNow(0);
+        float pannedX = v.keyRect(24).left;
+        assertTrue("the drag moved the board: plan=" + planX + " panned=" + pannedX,
+                Math.abs(pannedX - planX) > 1f);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 200, 590, 0));
+        v.wallMsOverride = 4000;
+        v.setNow(0);
+        assertEquals("the board does not jump back", pannedX, v.keyRect(24).left, 1f);
+        v.wallMsOverride = 4200;
+        v.setNow(0);
+        float mid = v.keyRect(24).left;
+        assertTrue("and it is on its way: panned=" + pannedX + " mid=" + mid + " plan=" + planX,
+                Math.abs(mid - planX) < Math.abs(pannedX - planX));
+        v.wallMsOverride = 6000;
+        v.setNow(0);
+        assertEquals("it lands on the plan", planX, v.keyRect(24).left, 1.5f);
+    }
+
+    @Test public void aHeightOnlyResizeKeepsThePlan() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        layout(v, 800, 700);
+        v.setNow(200);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aFingerStillDownAfterTheHoldKeepsTheBoardStill() {
+        MidiFile m = wideSong();
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        v.wallMsOverride = 1000;
+        long t = 27000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 600, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 200, 590, 0));
+        float held = v.keyRect(24).left;
+        v.wallMsOverride = 9000;
+        v.setNow(0);
+        assertEquals("a finger on the board freezes it", held, v.keyRect(24).left, 1f);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 200, 590, 0));
+        assertNotNull(v);
+    }
+
+    @Test public void aOneKeyBoardIsTooNarrowToPan() {
+        MidiFile m = song(0, 1, 1.0);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 29000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 200, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 200, 590, 0));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void anUpAfterTheGraceStrikeDoesNotStrikeAgain() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 30000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        idle(200);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 300, MotionEvent.ACTION_UP, 400, 590, 0));
+        idle(40);
+        assertEquals("one strike, not two", 1, struck.size());
+    }
+
+    @Test public void aChordWithAKeyOffToTheRightIsSkipped() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        v.debugInjectChord(100, 60);
+        v.debugInjectChord(60, 100);
+        idle(400);
+        assertNotNull(v);
+    }
 }

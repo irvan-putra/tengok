@@ -124,6 +124,10 @@ public final class GameView extends View {
     private final ArrayList<float[]> sparks = new ArrayList<>();
     private final Random sparkRng = new Random();
     private final int touchSlop;
+    /** Wall clock for the camera's manual hold and blend back. Package-private
+     *  so a test can drive both without waiting in real time; negative means
+     *  the real clock. */
+    long wallMsOverride = -1;
 
     private int keysLoggedW = -1;
     private int keysLoggedH = -1;
@@ -243,7 +247,7 @@ public final class GameView extends View {
     private void updateCamera() {
         if (getWidth() == 0 || scoring == null) return;
         ensurePlan();
-        if (SystemClock.uptimeMillis() < manualHoldUntil || !fingers.isEmpty()) {
+        if (wallMs() < manualHoldUntil || !fingers.isEmpty()) {
             camDiverged = true;
             camResync = false;
             return;
@@ -253,7 +257,7 @@ public final class GameView extends View {
         float pw = camOut[1];
         if (camResync) {
             double u = rsDurMs <= 0 ? 1.0
-                    : Math.min(1.0, (SystemClock.uptimeMillis() - rsStartWallMs) / rsDurMs);
+                    : Math.min(1.0, (wallMs() - rsStartWallMs) / rsDurMs);
             float e = (float) (u * u * (3.0 - 2.0 * u));
             viewportX = rsFromVx + (pvx - rsFromVx) * e;
             planWhiteW = rsFromW + (pw - rsFromW) * e;
@@ -275,13 +279,17 @@ public final class GameView extends View {
             camResync = true;
             rsFromVx = viewportX;
             rsFromW = planWhiteW;
-            rsStartWallMs = SystemClock.uptimeMillis();
+            rsStartWallMs = wallMs();
             rsDurMs = Math.max(CameraPlan.GLIDE_MIN_MS, 1.5 * dvx
                     / (getWidth() * CameraPlan.GLIDE_PEAK_SCREENS_PER_SEC) * 1000.0);
             return;
         }
         viewportX = pvx;
         planWhiteW = pw;
+    }
+
+    private long wallMs() {
+        return wallMsOverride >= 0 ? wallMsOverride : SystemClock.uptimeMillis();
     }
 
     /** Keyboard strip height, always derived from the current laid-out height. */
@@ -553,7 +561,7 @@ public final class GameView extends View {
                     if (f.panning) {
                         viewportX = kw.clampViewport(viewportX - (x - f.lastX));
                         f.lastX = x;
-                        manualHoldUntil = SystemClock.uptimeMillis() + MANUAL_HOLD_MS;
+                        manualHoldUntil = wallMs() + MANUAL_HOLD_MS;
                         invalidate();
                     }
                 }
