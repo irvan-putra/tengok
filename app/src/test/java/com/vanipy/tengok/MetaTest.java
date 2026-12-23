@@ -22,6 +22,13 @@ public class MetaTest {
     }
 
     @Test
+    public void anAlgorithmThePlatformDoesNotHaveSaysUnavailable() throws Exception {
+        assertEquals("unavailable", Meta.sha256(
+                new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}), new byte[8],
+                "NOT-A-DIGEST"));
+    }
+
+    @Test
     public void humanSize_coversEveryUnitAndItsBoundary() {
         assertEquals("unknown size", Meta.humanSize(-1));
         assertEquals("0 B", Meta.humanSize(0));
