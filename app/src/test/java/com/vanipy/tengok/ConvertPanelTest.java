@@ -289,6 +289,7 @@ public class ConvertPanelTest {
         java.io.File tmp = new java.io.File(host.getCacheDir(),
                 "convert-out." + Convert.targetsFor(Sniffer.Kind.AUDIO).get(0).ext);
         panel.cancelRunning();
+        settle();
         assertFalse("cancelling removes the temporary export", tmp.exists());
     }
 
@@ -425,4 +426,5 @@ public class ConvertPanelTest {
         assertTrue(statusOf(card).getText().toString(),
                 statusOf(card).getText().toString().startsWith("Could not copy the result out:"));
     }
+
 }

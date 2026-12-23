@@ -176,24 +176,29 @@ public class ConvertPanel {
         //noinspection ResultOfMethodCallIgnored
         tmpOut.delete();
         transformer = new Transformer.Builder(host)
-                .addListener(new Transformer.Listener() {
-                    @Override
-                    public void onCompleted(Composition composition, ExportResult result) {
-                        copyTmpTo(tmpOut, t, dest);
-                    }
-
-                    @Override
-                    public void onError(Composition composition, ExportResult result,
-                                        ExportException exception) {
-                        cleanupTmp();
-                        done("Could not convert: " + exception.getMessage());
-                    }
-                })
+                .addListener(exportListener(t, dest))
                 .build();
         Uri in = source.uri() != null ? source.uri() : Uri.fromFile(source.localFile());
         transformer.start(new EditedMediaItem.Builder(MediaItem.fromUri(in)).build(),
                 tmpOut.getAbsolutePath());
         pollProgress();
+    }
+
+    /** What a finished or failed export does; a test can drive both callbacks. */
+    Transformer.Listener exportListener(Convert.Target t, Uri dest) {
+        return new Transformer.Listener() {
+            @Override
+            public void onCompleted(Composition composition, ExportResult result) {
+                copyTmpTo(tmpOut, t, dest);
+            }
+
+            @Override
+            public void onError(Composition composition, ExportResult result,
+                                ExportException exception) {
+                cleanupTmp();
+                done("Could not convert: " + exception.getMessage());
+            }
+        };
     }
 
     private final ProgressHolder progressHolder = new ProgressHolder();
