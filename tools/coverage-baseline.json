@@ -1,7 +1,7 @@
 {
  "totals": {
   "instructions": 29795,
-  "branches": 2592,
+  "branches": 2594,
   "functions": 602,
   "lines": 4778
  },
@@ -75,7 +75,7 @@
    "com/vanipy/tengok/ViewerActivity.java": 115,
    "com/vanipy/tengok/ZipIndex.java": 63,
    "com/vanipy/tengok/midi/CameraPlan.java": 44,
-   "com/vanipy/tengok/midi/GameController.java": 134,
+   "com/vanipy/tengok/midi/GameController.java": 136,
    "com/vanipy/tengok/midi/GameRank.java": 12,
    "com/vanipy/tengok/midi/GameScoring.java": 72,
    "com/vanipy/tengok/midi/GameView.java": 220,
