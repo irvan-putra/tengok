@@ -76,13 +76,47 @@ public class TonePlayerTest {
         q.runAll();     // it runs after the release and stops at once
     }
 
-    @Test public void aToneRunsOnTheDeviceAndIsLetGo() {
+    /** Records what the tone did to it. */
+    private static final class RecordingTrack implements TonePlayer.Track {
+        final List<String> calls = new ArrayList<>();
+
+        @Override public void write(short[] pcm) {
+            calls.add("write " + pcm.length);
+        }
+
+        @Override public void play() {
+            calls.add("play");
+        }
+
+        @Override public void stop() {
+            calls.add("stop");
+        }
+
+        @Override public void release() {
+            calls.add("release");
+        }
+    }
+
+    @Test public void aToneIsWrittenPlayedAndLetGo() {
         Queue q = new Queue();
-        TonePlayer p = new TonePlayer(q);
+        RecordingTrack track = new RecordingTrack();
+        TonePlayer p = new TonePlayer(q, bufferBytes -> track);
         p.strike(60, 100);
-        p.strike(72, 0);        // a velocity of nothing is still a tone
         q.runAll();
+        assertEquals("write, play, stop and release, in that order",
+                java.util.Arrays.asList("write 19845", "play", "stop", "release"), track.calls);
         assertNotNull("the synth made samples", TonePlayer.synth(60, 100));
-        assertEquals(0, TonePlayer.synth(60, 0)[0]);
+        assertEquals("a velocity of nothing is still a tone", 0, TonePlayer.synth(60, 0)[0]);
+    }
+
+    @Test public void aPhoneWithNoOutputLeavesTheToneSilent() {
+        Queue q = new Queue();
+        TonePlayer p = new TonePlayer(q, bufferBytes -> {
+            throw new IllegalStateException("this phone has no audio out");
+        });
+        p.strike(60, 100);
+        q.runAll();             // the tone finds no track and gives up quietly
+        p.strike(64, 100);
+        q.runAll();
     }
 }
