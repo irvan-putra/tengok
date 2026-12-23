@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 29526,
-  "branches": 2452,
+  "instructions": 29647,
+  "branches": 2557,
   "functions": 592,
-  "lines": 4735
+  "lines": 4739
  },
  "files": {
   "instructions": {
@@ -25,7 +25,7 @@
    "com/vanipy/tengok/PdfPanel.java": 656,
    "com/vanipy/tengok/Recents.java": 289,
    "com/vanipy/tengok/SafeXml.java": 124,
-   "com/vanipy/tengok/Sniffer.java": 777,
+   "com/vanipy/tengok/Sniffer.java": 898,
    "com/vanipy/tengok/Source.java": 381,
    "com/vanipy/tengok/SvgModel.java": 5040,
    "com/vanipy/tengok/SvgPanel.java": 719,
@@ -66,7 +66,7 @@
    "com/vanipy/tengok/PdfPanel.java": 32,
    "com/vanipy/tengok/Recents.java": 28,
    "com/vanipy/tengok/SafeXml.java": 10,
-   "com/vanipy/tengok/Sniffer.java": 186,
+   "com/vanipy/tengok/Sniffer.java": 290,
    "com/vanipy/tengok/Source.java": 38,
    "com/vanipy/tengok/SvgModel.java": 462,
    "com/vanipy/tengok/SvgPanel.java": 42,
@@ -86,7 +86,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 106,
    "com/vanipy/tengok/midi/MidiWriter.java": 28,
    "com/vanipy/tengok/midi/PianoRollView.java": 22,
-   "com/vanipy/tengok/midi/TonePlayer.java": 5
+   "com/vanipy/tengok/midi/TonePlayer.java": 6
   },
   "functions": {
    "com/vanipy/tengok/AudioPanel.java": 13,
@@ -149,7 +149,7 @@
    "com/vanipy/tengok/PdfPanel.java": 136,
    "com/vanipy/tengok/Recents.java": 52,
    "com/vanipy/tengok/SafeXml.java": 28,
-   "com/vanipy/tengok/Sniffer.java": 86,
+   "com/vanipy/tengok/Sniffer.java": 90,
    "com/vanipy/tengok/Source.java": 82,
    "com/vanipy/tengok/SvgModel.java": 517,
    "com/vanipy/tengok/SvgPanel.java": 123,
