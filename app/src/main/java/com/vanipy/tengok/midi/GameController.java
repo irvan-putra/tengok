@@ -394,7 +394,10 @@ public final class GameController {
         int next = scoring.nextPendingIndex();
         double nextMs = next < 0 ? -1 : scoring.noteStartMs(next);
         // wait mode: freeze the clock just before the next unplayed note
-        if (waitMode && !waiting && prepared && backing != null && backing.isPlaying()
+        // prepared is only ever true while the player exists (releaseBacking
+        // clears it before it clears the player), so asking about the player
+        // here would be a question with one answer
+        if (waitMode && !waiting && prepared && backing.isPlaying()
                 && nextMs >= 0 && now >= nextMs - 30) {
             waiting = true;
             frozenMs = nextMs;
