@@ -311,4 +311,50 @@ public class SvgModelBranchesTest {
         assertTrue(m.items.isEmpty());
         assertEquals(10f, m.width, 0.001f);
     }
+
+    @Test public void textOutsideATextElementIsIgnored() throws Exception {
+        SvgModel m = parse("<svg width='10' height='10'>loose text<tspan>also</tspan>"
+                + "<rect width='1' height='1'/></svg>");
+        assertEquals(1, m.items.size());
+        assertFalse(m.items.get(0).text);
+    }
+
+    @Test public void aViewBoxNeedsFourNumbers() throws Exception {
+        SvgModel m = parse("<svg viewBox='0 0 10' width='30' height='20'><rect width='1' height='1'/></svg>");
+        assertFalse(m.hasViewBox);
+        assertEquals(30f, m.width, 0.001f);
+    }
+
+    @Test public void tspansJoinWithoutDoublingSpaces() throws Exception {
+        SvgModel m = parse(wrap("<text><tspan>a</tspan><tspan>b</tspan></text>"
+                + "<text>c <tspan>d</tspan></text>"));
+        assertEquals("a b", m.items.get(0).content);
+        assertEquals("c d", m.items.get(1).content);
+    }
+
+    @Test public void separatorsAndExponentsAreReadAsNumbers() {
+        assertArrayEquals(new float[]{1, 2, 3}, SvgModel.numbers("1\t2\n3"), 0f);
+        assertArrayEquals(new float[]{100, 0.01f}, SvgModel.numbers("1e+2 1E-2"), 0f);
+        assertNull(new SvgModel.NumberScanner("2").flag());
+    }
+
+    @Test public void aBrokenRgbListFallsBack() {
+        assertEquals(0xFF123456, SvgModel.color("rgb(,,)", 0xFF123456));
+    }
+
+    @Test public void manyTransformsAreStillApplied() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < 70; i++) b.append("scale(1)");
+        assertArrayEquals(new float[]{1, 0, 0, 1, 0, 0}, SvgModel.parseTransform(b.toString()), 0.001f);
+    }
+
+    @Test public void anArcWithoutItsFlagsStopsThePath() {
+        assertEquals(1, SvgModel.parsePath("M0 0 A1 1 0 1 1").opCount());
+        assertEquals(2, SvgModel.parsePath("M0 0 Z 5 5").opCount());
+    }
+
+    @Test public void aWeightBelowSixHundredIsNotBold() throws Exception {
+        SvgModel m = parse(wrap("<text font-weight='500'>a</text>"));
+        assertFalse(m.items.get(0).bold);
+    }
 }
