@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 13820,
-  "branches": 1322,
-  "functions": 264,
-  "lines": 1874
+  "instructions": 13980,
+  "branches": 1334,
+  "functions": 267,
+  "lines": 1907
  },
  "files": {
   "instructions": {
@@ -17,7 +17,7 @@
    "com/vanipy/tengok/ImagePanel.java": 0,
    "com/vanipy/tengok/MainActivity.java": 0,
    "com/vanipy/tengok/Meta.java": 77,
-   "com/vanipy/tengok/OfficePanel.java": 0,
+   "com/vanipy/tengok/OfficePanel.java": 160,
    "com/vanipy/tengok/OfficeText.java": 1263,
    "com/vanipy/tengok/PdfPanel.java": 0,
    "com/vanipy/tengok/Recents.java": 194,
@@ -56,7 +56,7 @@
    "com/vanipy/tengok/ImagePanel.java": 0,
    "com/vanipy/tengok/MainActivity.java": 0,
    "com/vanipy/tengok/Meta.java": 4,
-   "com/vanipy/tengok/OfficePanel.java": 0,
+   "com/vanipy/tengok/OfficePanel.java": 12,
    "com/vanipy/tengok/OfficeText.java": 157,
    "com/vanipy/tengok/PdfPanel.java": 0,
    "com/vanipy/tengok/Recents.java": 23,
@@ -94,7 +94,7 @@
    "com/vanipy/tengok/ImagePanel.java": 0,
    "com/vanipy/tengok/MainActivity.java": 0,
    "com/vanipy/tengok/Meta.java": 3,
-   "com/vanipy/tengok/OfficePanel.java": 0,
+   "com/vanipy/tengok/OfficePanel.java": 3,
    "com/vanipy/tengok/OfficeText.java": 37,
    "com/vanipy/tengok/PdfPanel.java": 0,
    "com/vanipy/tengok/Recents.java": 7,
@@ -133,7 +133,7 @@
    "com/vanipy/tengok/ImagePanel.java": 0,
    "com/vanipy/tengok/MainActivity.java": 0,
    "com/vanipy/tengok/Meta.java": 11,
-   "com/vanipy/tengok/OfficePanel.java": 0,
+   "com/vanipy/tengok/OfficePanel.java": 33,
    "com/vanipy/tengok/OfficeText.java": 211,
    "com/vanipy/tengok/PdfPanel.java": 0,
    "com/vanipy/tengok/Recents.java": 35,
