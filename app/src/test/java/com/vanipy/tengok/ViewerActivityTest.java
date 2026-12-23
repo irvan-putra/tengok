@@ -674,6 +674,13 @@ public class ViewerActivityTest {
             return -1;
         }
 
+        private boolean failAfterRelease;
+
+        /** The provider dies the moment the read is let go, instead of ending cleanly. */
+        void failAfterRelease() {
+            failAfterRelease = true;
+        }
+
         private void hold() throws java.io.IOException {
             try {
                 gate.await();
@@ -681,6 +688,7 @@ public class ViewerActivityTest {
                 Thread.currentThread().interrupt();
                 throw new java.io.IOException(e);
             }
+            if (failAfterRelease) throw new java.io.IOException("the provider broke mid-read");
         }
 
         void release() {
@@ -744,6 +752,56 @@ public class ViewerActivityTest {
         stream.release();
         settle();
         assertTrue("the listing landed on a closed screen without a crash", c.get().isDestroyed());
+    }
+
+    @Test public void anOfficeReadThatFailsAfterTheScreenClosedSaysNothing() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
+        GatedStream stream = new GatedStream(paddedZip("word/document.xml", doc));
+        ActivityController<ViewerActivity> c = openStreamed("slow.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
+        settle();
+        c.pause().stop().destroy();
+        stream.failAfterRelease();
+        stream.release();
+        settle();
+        assertNull("a failure that lands after the close draws nothing",
+                find(screen(c.get()), TextView.class, "can't read this Office file"));
+    }
+
+    @Test public void aZipReadThatFailsAfterTheScreenClosedSaysNothing() throws Exception {
+        GatedStream stream = new GatedStream(paddedZip("readme.txt", "inside"));
+        ActivityController<ViewerActivity> c = openStreamed("slow.zip", null, stream);
+        settle();
+        c.pause().stop().destroy();
+        stream.failAfterRelease();
+        stream.release();
+        settle();
+        assertNull("a failure that lands after the close draws nothing",
+                find(screen(c.get()), TextView.class, "couldn't list this ZIP"));
+    }
+
+    @Test public void aZipInsideAZipOpensAsBytes() throws Exception {
+        byte[] inner = zipOf("note.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        ActivityController<ViewerActivity> c =
+                open(file("outer.zip", zipOf("inner.zip", inner, false)), null, false, false);
+        settle();
+        assertTrue("the nested archive is offered", click(screen(c.get()), "Open: inner.zip"));
+        settle();
+        assertNotNull("a nested archive is shown as bytes, not opened again",
+                find(screen(c.get()), TextView.class, "hex view"));
+    }
+
+    @Test public void twoTapsOnAZipEntryOpenItOnce() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("a.zip", zipOf("note.txt", "inside".getBytes(StandardCharsets.UTF_8), false)),
+                        null, false, false);
+        settle();
+        View entry = find(screen(c.get()), TextView.class, "Open: note.txt");
+        assertNotNull("the entry is offered", entry);
+        entry.performClick();
+        entry.performClick();
+        settle();
+        assertNotNull("the entry opened", find(screen(c.get()), TextView.class, "inside"));
     }
 
     @Test public void anOfficePreviewOpensItsZipAndItsRawBytes() throws Exception {
