@@ -391,4 +391,14 @@ public class OfficeTextTest {
         OfficeText.Result r = OfficeText.read(zip(all.toArray(new String[0])));
         assertTrue("no more sections than the limit", r.sections.size() <= OfficeText.MAX_SECTIONS);
     }
+
+    @Test public void aSheetWithNoNameIsCalledSheet() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sheet = "<worksheet><sheetData><row r='1'><c r='A1'><v>7</v></c></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("Sheet", r.sections.get(0).title);
+        assertTrue(r.sections.get(0).text.contains("7"));
+    }
 }
