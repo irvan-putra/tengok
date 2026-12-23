@@ -823,4 +823,77 @@ public class GameViewTest {
         idle(400);
         assertNotNull(v);
     }
+
+    @Test public void aMoveInTheLaneIsNotASkip() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final boolean[] skipped = {false};
+        v.setSkipListener(() -> skipped[0] = true);
+        v.setGapHint(3.5);
+        v.setNow(0);
+        draw(v);
+        long t = 4000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 100, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 420, 120, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 420, 120, 0));
+        assertTrue("only the landing finger asks for a skip", skipped[0]);
+    }
+
+    @Test public void aTapWhereThereIsNoKeyStrikesNothing() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add(pitch + "@" + delayMs));
+        v.setNow(0);
+        draw(v);
+        long t = 5000;
+        // the far right of the keyboard strip: past the last key of a narrow part
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 5000, 590, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(200,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 5000, 590, 0));
+        assertTrue("a tap on no key at all is not a strike", struck.isEmpty());
+    }
+
+    @Test public void aVerticalDragInTheLaneHasNoPressedKeyToRelease() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 6000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 100, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 400, 260, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 400, 260, 0));
+        draw(v);      // nothing to release, nothing drawn wrong
+    }
+
+    @Test public void theGraceNeverStrikesAFingerThatPanned() {
+        MidiFile m = song(0, 20, 0.4);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add(pitch + "@" + delayMs));
+        v.setNow(0);
+        draw(v);
+        long t = 7000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        // a real drag sideways: it pans, so the pending grace must not fire
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 520, 590, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(300,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 320, MotionEvent.ACTION_UP, 520, 590, 0));
+        assertTrue("a panned finger never strikes", struck.isEmpty());
+    }
+
+    @Test public void aChordWithItsSecondKeyOffTheBoardIsSkipped() {
+        MidiFile m = song(0, 20, 0.4);
+        GameView v = board(m, 0);
+        com.vanipy.tengok.Flags.debug = true;
+        try {
+            v.debugInjectChord(60, 127);      // the second key is not on this board
+            v.debugInjectChord(-1, 60);       // and neither is the first
+            v.debugInjectChord(60, 60);       // nor is a chord with itself
+        } finally {
+            com.vanipy.tengok.Flags.debug = false;
+        }
+    }
 }
