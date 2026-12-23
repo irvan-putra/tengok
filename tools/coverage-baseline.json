@@ -1,7 +1,7 @@
 {
  "totals": {
-  "instructions": 29795,
-  "branches": 2594,
+  "instructions": 29798,
+  "branches": 2601,
   "functions": 602,
   "lines": 4778
  },
@@ -32,7 +32,7 @@
    "com/vanipy/tengok/TextPanel.java": 156,
    "com/vanipy/tengok/Ui.java": 170,
    "com/vanipy/tengok/VideoPanel.java": 751,
-   "com/vanipy/tengok/ViewerActivity.java": 1567,
+   "com/vanipy/tengok/ViewerActivity.java": 1570,
    "com/vanipy/tengok/ZipIndex.java": 640,
    "com/vanipy/tengok/midi/CameraPlan.java": 657,
    "com/vanipy/tengok/midi/GameController.java": 1492,
@@ -72,7 +72,7 @@
    "com/vanipy/tengok/SvgPanel.java": 42,
    "com/vanipy/tengok/TextPanel.java": 6,
    "com/vanipy/tengok/VideoPanel.java": 54,
-   "com/vanipy/tengok/ViewerActivity.java": 115,
+   "com/vanipy/tengok/ViewerActivity.java": 122,
    "com/vanipy/tengok/ZipIndex.java": 63,
    "com/vanipy/tengok/midi/CameraPlan.java": 44,
    "com/vanipy/tengok/midi/GameController.java": 136,
