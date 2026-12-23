@@ -468,6 +468,22 @@ public class GameControllerTest {
         c.release();
     }
 
+    @Test public void aSkipAfterTheRoundEndedIsIgnored() throws Exception {
+        readyTrack(400);
+        GameController c = game(song(0, 3, 0.15), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "play").performClick();
+        settle(900);                        // the round runs to its end
+        assertNotNull("the round finished", find(c.view(), TextView.class, "done!"));
+        java.lang.reflect.Method skip = GameController.class.getDeclaredMethod("onSkipToNext");
+        skip.setAccessible(true);
+        skip.invoke(c);
+        settle(40);
+        assertNotNull("the round stays finished", find(c.view(), TextView.class, "done!"));
+        c.release();
+    }
+
     @Test public void aSkipWithNothingLeftToPlayIsIgnored() throws Exception {
         readyTrack(30_000);
         GameController c = game(song(0, 0, 1.0), 0, null);   // a song with no notes
