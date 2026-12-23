@@ -521,7 +521,7 @@ public class GameControllerTest {
         c.release();
         // the buttons went with the screen, but pressing them must not build a
         // new round on a closed one
-        for (String name : new String[] {"cycleSpeed", "togglePlay"}) {
+        for (String name : new String[] {"cycleSpeed", "togglePlay", "onSkipToNext"}) {
             java.lang.reflect.Method m = GameController.class.getDeclaredMethod(name);
             m.setAccessible(true);
             m.invoke(c);
@@ -917,5 +917,121 @@ public class GameControllerTest {
         } finally {
             com.vanipy.tengok.Flags.debug = shipped;
         }
+    }
+
+    @Test public void aSkipWhenEveryNoteIsAlreadyJudgedIsIgnored() throws Exception {
+        readyTrack(30_000);
+        // both notes land at the same instant, so a strike each judges the round
+        // without the clock ever moving
+        GameController c = game(song(0, 2, 0.0), 0, null);
+        c.start();
+        settle(60);
+        java.lang.reflect.Method strike = GameController.class.getDeclaredMethod(
+                "strike", int.class, int.class, long.class);
+        strike.setAccessible(true);
+        strike.invoke(c, 60, 100, 0L);
+        strike.invoke(c, 61, 100, 0L);
+        java.lang.reflect.Method skip = GameController.class.getDeclaredMethod("onSkipToNext");
+        skip.setAccessible(true);
+        skip.invoke(c);           // nothing pending: there is nowhere to jump to
+        assertNull("the skip did not close the round", find(c.view(), TextView.class, "done!"));
+        assertNotNull("and the screen is still the round", find(c.view(), TextView.class, " / "));
+        c.release();
+    }
+
+    @Test public void waitModeOnAPausedRoundHoldsNothing() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 4, 1.0), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(80);
+        play.performClick();                      // paused
+        settle(40);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        settle(120);                              // ticks land on a stopped track
+        assertEquals("a paused round is not frozen by wait mode",
+                "play", play.getText().toString());
+        c.release();
+    }
+
+    @Test public void waitModeWithNothingLeftToWaitForLetsTheRoundEnd() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 0, 1.0), 0, null);   // no notes at all
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        find(c.view(), Button.class, "play").performClick();
+        settle(600);                              // the restart waits 400ms, then plays
+        assertNotNull("the round ends instead of waiting for a note that is not there",
+                find(c.view(), TextView.class, "done!"));
+        c.release();
+    }
+
+    @Test public void waitModeDoesNotFreezeLongBeforeTheNextNote() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 2, 10.0), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(80);
+        java.lang.reflect.Method strike;
+        try {
+            strike = GameController.class.getDeclaredMethod("strike", int.class, int.class, long.class);
+            strike.setAccessible(true);
+            strike.invoke(c, 60, 100, 0L);        // the first note is judged
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+        settle(200);
+        assertEquals("ten seconds out is not yet the moment to stop", "pause", play.getText().toString());
+        c.release();
+    }
+
+    @Test public void aSkipWhileTheClockIsFrozenIsIgnored() throws Exception {
+        GameController c = game(song(0, 6, 1.0), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        find(c.view(), Button.class, "play").performClick();
+        settle(400);                       // frozen, waiting for the player
+        java.lang.reflect.Method skip = GameController.class.getDeclaredMethod("onSkipToNext");
+        skip.setAccessible(true);
+        skip.invoke(c);                    // the tap is already spoken for by the wait
+        settle(60);
+        assertFalse("a frozen round is not jumped past the note it waits on",
+                sawLog("TENGOK-GAME-SKIP"));
+        c.release();
+    }
+
+    @Test public void aRoundWhoseNotesRunOutWhileTheTrackPlaysStopsTheTrack() throws Exception {
+        readyTrack(30_000);
+        GameController c = game(song(0, 4, 1.0), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(80);
+        assertEquals("pause", play.getText().toString());
+        java.lang.reflect.Method done = GameController.class.getDeclaredMethod("finishRound");
+        done.setAccessible(true);
+        done.invoke(c);                    // every note judged while the music still runs
+        settle(40);
+        assertEquals("the backing track is stopped with the round", "play", play.getText().toString());
+        assertNotNull(find(c.view(), TextView.class, "done!"));
+        c.release();
+    }
+
+    @Test public void waitModeOnATrackThatNeverBecameReadyHoldsNothing() {
+        GameController c = game(song(0, 6, 0.5), 0, null);   // no media info: never ready
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        settle(120);                       // ticks land with nothing to freeze
+        assertNotNull("the round is still up", find(c.view(), TextView.class, " / "));
+        c.release();
     }
 }
