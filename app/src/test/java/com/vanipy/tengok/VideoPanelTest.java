@@ -33,7 +33,8 @@ import java.util.List;
 
 /** The video screen: the player's callbacks, the play button, the seek bar and the letterboxing. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, shadows = {VideoPanelTest.FakeBuilder.class})
+@Config(sdk = 34, shadows = {VideoPanelTest.FakeBuilder.class,
+        VideoPanelTest.FakeTracks.class, VideoPanelTest.FakeGroup.class})
 public class VideoPanelTest {
 
     private final Context ctx = RuntimeEnvironment.getApplication();
@@ -65,7 +66,8 @@ public class VideoPanelTest {
                 case "play": playing = true; return null;
                 case "pause": playing = false; return null;
                 case "release": released = true; return null;
-                case "getCurrentTracks": return Tracks.EMPTY;
+                case "getCurrentTracks":
+                    return org.robolectric.shadow.api.Shadow.newInstanceOf(Tracks.class);
                 case "getPlaybackState": return Player.STATE_READY;
                 case "hashCode": return System.identityHashCode(proxy);
                 case "equals": return proxy == args[0];
@@ -95,6 +97,36 @@ public class VideoPanelTest {
                 l.onVideoSizeChanged(new VideoSize(w, h, 0, ratio));
             }
         }
+    }
+
+    /** The track list the screen reads to decide whether the file has sound. */
+    @Implements(Tracks.class)
+    public static class FakeTracks {
+        static final List<Tracks.Group> groups = new ArrayList<>();
+
+        @Implementation
+        protected com.google.common.collect.ImmutableList<Tracks.Group> getGroups() {
+            return com.google.common.collect.ImmutableList.copyOf(groups);
+        }
+    }
+
+    @Implements(Tracks.Group.class)
+    public static class FakeGroup {
+        static final java.util.Map<Tracks.Group, Integer> TYPES = new java.util.IdentityHashMap<>();
+        @org.robolectric.annotation.RealObject Tracks.Group real;
+
+        @Implementation
+        protected int getType() {
+            Integer t = TYPES.get(real);
+            return t == null ? -1 : t;
+        }
+    }
+
+    private static void trackGroup(int type, int length) {
+        Tracks.Group g = org.robolectric.shadow.api.Shadow.newInstanceOf(Tracks.Group.class);
+        org.robolectric.util.ReflectionHelpers.setField(g, "length", length);
+        FakeGroup.TYPES.put(g, type);
+        FakeTracks.groups.add(g);
     }
 
     @Implements(ExoPlayer.Builder.class)
@@ -140,6 +172,8 @@ public class VideoPanelTest {
     @After public void clear() {
         FakeBuilder.player = null;
         FakePlayer.current = null;
+        FakeTracks.groups.clear();
+        FakeGroup.TYPES.clear();
     }
 
     @Test public void aSourceWithNothingPlayableSaysTheDeviceCannotPlayIt() {
@@ -213,6 +247,61 @@ public class VideoPanelTest {
         assertNotNull(surface);
         assertTrue("the surface is letterboxed inside the stage",
                 surface.getLayoutParams().width <= 600 && surface.getLayoutParams().height <= 600);
+        panel.release();
+    }
+
+    @Test public void aFileWithSoundSaysSoAndATrackListWithNothingCountsAsSilent() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        assertNotNull("a file with no audio track says so",
+                find(root, TextView.class, "silent file, no audio track"));
+        panel.release();
+    }
+
+    @Test public void aFileWithAnAudioTrackIsNotCalledSilent() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        trackGroup(androidx.media3.common.C.TRACK_TYPE_AUDIO, 1);
+        trackGroup(androidx.media3.common.C.TRACK_TYPE_VIDEO, 1);
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        assertNotNull("the note stays the plain one",
+                find(root, TextView.class, "plays on this device, nothing is uploaded"));
+        assertNull(find(root, TextView.class, "silent file"));
+        panel.release();
+    }
+
+    @Test public void aLengthThePlayerDoesNotKnowYetIsTreatedAsOneMillisecond() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        player.duration = androidx.media3.common.C.TIME_UNSET;
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        assertNotNull(find(root, TextView.class, "0:00 / 0:00"));
+        SeekBar seek = find(root, SeekBar.class, null);
+        assertEquals(1, seek.getMax());
+        panel.release();
+    }
+
+    @Test public void aContentUriIsHandedToThePlayer() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx,
+                Source.forUri(ctx, android.net.Uri.parse("file:///tmp/clip.mp4")));
+        player.state(Player.STATE_READY);
+        assertNotNull(find(root, TextView.class, "0:00 / 0:05"));
+        panel.release();
+    }
+
+    @Test public void pressingPlayBeforeItIsReadyDoesNothing() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        Button play = find(root, Button.class, "Play");
+        play.performClick();
+        assertFalse("nothing was started", player.playing);
         panel.release();
     }
 
