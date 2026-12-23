@@ -1369,4 +1369,64 @@ public class ViewerActivityTest {
         assertNull("no dialog on a screen that is leaving",
                 org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog());
     }
+
+
+    /** Let a background thread finish and post its work, without running it yet. */
+    private static void waitWithoutIdling(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Test public void anOfficeReadThatLandsAfterTheScreenIsGoneSaysNothing() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
+        ForkedGatedStream stream = new ForkedGatedStream(paddedZip("word/document.xml", doc));
+        ActivityController<ViewerActivity> c = openStreamed("slow4.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
+        settle();
+        stream.release();
+        waitWithoutIdling(300);      // the read finishes and its work waits its turn
+        c.pause().stop().destroy();
+        settle();
+        assertNull("the late preview draws nothing on a screen that is gone",
+                find(screen(c.get()), TextView.class, "Text preview, not the real layout"));
+    }
+
+    @Test public void aZipListThatLandsAfterTheScreenIsGoneSaysNothing() throws Exception {
+        ForkedGatedStream stream = new ForkedGatedStream(paddedZip("readme.txt", "inside"));
+        ActivityController<ViewerActivity> c = openStreamed("slow5.zip", null, stream);
+        settle();
+        stream.release();
+        waitWithoutIdling(300);
+        c.pause().stop().destroy();
+        settle();
+        assertNull("the late listing draws nothing on a screen that is gone",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
+    @Test public void aZipEntryThatLandsAfterTheScreenIsGoneSaysNothing() throws Exception {
+        byte[] whole = zipOf("readme.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        ActivityController<ViewerActivity> c = open(file("gone.zip", whole), null, false, false);
+        settle();
+        assertTrue("the entry is offered", click(screen(c.get()), "Open: readme.txt"));
+        waitWithoutIdling(300);      // the entry opens, its work waits its turn
+        c.pause().stop().destroy();
+        settle();
+        assertNull("the opened entry draws nothing on a screen that is gone",
+                find(screen(c.get()), TextView.class, "inside"));
+    }
+
+    @Test public void aZipEntryThatLandsOnAScreenThatIsLeavingSaysNothing() throws Exception {
+        byte[] whole = zipOf("readme.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        ActivityController<ViewerActivity> c = open(file("leaving.zip", whole), null, false, false);
+        settle();
+        assertTrue("the entry is offered", click(screen(c.get()), "Open: readme.txt"));
+        waitWithoutIdling(200);      // the entry opens, its work waits its turn
+        c.get().finish();
+        settle();
+        assertNull("the opened entry draws nothing on a screen that is leaving",
+                find(screen(c.get()), TextView.class, "inside"));
+    }
 }
