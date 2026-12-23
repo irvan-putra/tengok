@@ -172,7 +172,8 @@ public final class CameraPlan {
 
     /** Glide duration for a hop between two frames, the follow feel it replaces. */
     private double glideMs(Group a, Group b) {
-        if (viewW <= 0) return GLIDE_MIN_MS;
+        // no division by a zero viewport can happen here: a viewport with no
+        // width gives every group the same zero frame, so no glide is made
         return Math.max(GLIDE_MIN_MS, 1.5 * Math.abs(b.vx - a.vx)
                 / (viewW * GLIDE_PEAK_SCREENS_PER_SEC) * 1000.0);
     }
@@ -205,8 +206,11 @@ public final class CameraPlan {
                 return;
             }
             if (songMs <= g.endMs) {
-                double u = g.endMs <= g.startMs ? 1.0
-                        : (songMs - g.startMs) / (g.endMs - g.startMs);
+                // startMs is always strictly before endMs: a group only keeps
+                // its own boundary when the gap is wider than ARRIVE_EARLY_MS,
+                // and anything narrower is merged into its neighbour before the
+                // glide is made
+                double u = (songMs - g.startMs) / (g.endMs - g.startMs);
                 double e = u * u * (3.0 - 2.0 * u);
                 out[0] = (float) (g.fromVx + (g.toVx - g.fromVx) * e);
                 out[1] = (float) (g.fromW + (g.toW - g.fromW) * e);

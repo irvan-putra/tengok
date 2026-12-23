@@ -228,4 +228,16 @@ public class CameraPlanTest {
         float midW = at(p, (gw[0] + gw[1]) / 2)[1];
         assertTrue("zoom interpolates mid-glide", midW < wA && midW > wB);
     }
+
+    @Test
+    public void aViewportWithNoWidthIsOneStaticFrame() {
+        // before layout the viewport is 0 px wide: every passage fits at width
+        // zero, so there is nothing to glide between and nothing to divide by
+        CameraPlan p = new CameraPlan(notes(
+                note(48, 1.0, 1.5), note(84, 3.0, 3.5)), LO, HI, 0, DEF);
+        assertEquals(2, p.segmentCount());
+        assertEquals("no hop is animated on a viewport with no width", 0, p.glideCount());
+        assertEquals(0f, at(p, 0)[0], 0.001f);
+        assertEquals(0f, at(p, 2000)[1], 0.001f);
+    }
 }

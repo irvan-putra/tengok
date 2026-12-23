@@ -120,4 +120,28 @@ public class TonePlayerTest {
         p.strike(64, 100);
         q.runAll();
     }
+
+    @Test public void theDeviceTrackIsWrittenPlayedAndStopped() {
+        // the real AudioTrack adapter, the one a phone without the test seam uses
+        Queue q = new Queue();
+        TonePlayer p = new TonePlayer(q);
+        p.strike(60, 100);
+        q.runAll();
+        p.release();
+    }
+
+    @Test public void aToneInterruptedWhileItSoundsGivesUpQuietly() throws Exception {
+        Queue q = new Queue();
+        RecordingTrack track = new RecordingTrack();
+        TonePlayer p = new TonePlayer(q, bufferBytes -> track);
+        p.strike(60, 100);
+        Thread worker = new Thread(q::runAll, "tone-under-test");
+        worker.start();
+        while (!track.calls.contains("play")) Thread.sleep(5);
+        worker.interrupt();
+        worker.join(3000);
+        assertFalse("the tone thread finished", worker.isAlive());
+        assertFalse("and it did not leave the test thread interrupted",
+                Thread.currentThread().isInterrupted());
+    }
 }

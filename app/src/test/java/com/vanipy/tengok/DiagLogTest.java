@@ -132,4 +132,20 @@ public class DiagLogTest {
         assertTrue("the window survives", f.length() > 0);
         assertTrue("and it is the capped window", f.length() <= 48 * 1024);
     }
+
+    @Test
+    public void trimGivesUpQuietlyWhenTheLogCannotBeRead() throws Exception {
+        File f = new File(tmp.getRoot(), "unreadable.log");
+        StringBuilder big = new StringBuilder();
+        for (int i = 0; i < 60000; i++) big.append("line\n".charAt(i % 5));
+        java.nio.file.Files.write(f.toPath(), big.toString().getBytes("UTF-8"));
+        assertTrue("the file is over the cap", f.length() > 48 * 1024);
+        assertTrue("and the test can take its read permission away", f.setReadable(false));
+        try {
+            DiagLog.trim(f);            // no throw, no change
+            assertTrue(f.length() > 48 * 1024);
+        } finally {
+            f.setReadable(true);
+        }
+    }
 }
