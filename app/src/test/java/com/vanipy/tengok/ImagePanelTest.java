@@ -24,7 +24,8 @@ import org.robolectric.annotation.Config;
 
 /** The image screen: the size it reads, the downsample, and the zoom view's gestures. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, shadows = {ImagePanelTest.BrokenFileFactory.class})
+@Config(sdk = 34, shadows = {ImagePanelTest.BrokenFileFactory.class,
+        ImagePanelTest.AnimatorChoice.class, ImagePanelTest.QuietAnimation.class})
 public class ImagePanelTest {
 
     private final Context ctx = RuntimeEnvironment.getApplication();
@@ -139,6 +140,50 @@ public class ImagePanelTest {
     @org.junit.After public void clearBrokenFile() {
         BrokenFileFactory.sizeless = false;
         BrokenFileFactory.noPixels = false;
+    }
+
+    /** Picks what the platform's image decoder hands back: an animation, a plain picture, or a refusal. */
+    @org.robolectric.annotation.Implements(android.graphics.ImageDecoder.class)
+    public static class AnimatorChoice {
+        static boolean animated;
+        static boolean refuse;
+
+        @org.robolectric.annotation.Implementation
+        protected static android.graphics.drawable.Drawable decodeDrawable(android.graphics.ImageDecoder.Source src)
+                throws IOException {
+            if (refuse) throw new IOException("no decoder can read this source");
+            if (animated) return uninitialised(android.graphics.drawable.AnimatedImageDrawable.class);
+            return new android.graphics.drawable.BitmapDrawable(
+                    org.robolectric.RuntimeEnvironment.getApplication().getResources(),
+                    Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888));
+        }
+
+        /** An instance with no state behind it, which is all the screen touches. */
+        @SuppressWarnings("unchecked")
+        static <T> T uninitialised(Class<T> type) {
+            try {
+                Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+                java.lang.reflect.Field f = unsafeClass.getDeclaredField("theUnsafe");
+                f.setAccessible(true);
+                Object unsafe = f.get(null);
+                return (T) unsafeClass.getMethod("allocateInstance", Class.class).invoke(unsafe, type);
+            } catch (Exception e) {
+                throw new AssertionError("cannot make a " + type.getSimpleName(), e);
+            }
+        }
+    }
+
+    /** A real animation's start() needs its native half; the screen only calls start(). */
+    @org.robolectric.annotation.Implements(android.graphics.drawable.AnimatedImageDrawable.class)
+    public static class QuietAnimation extends org.robolectric.shadows.ShadowDrawable {
+        @org.robolectric.annotation.Implementation
+        protected void start() {
+        }
+    }
+
+    @org.junit.After public void clearAnimatorChoice() {
+        AnimatorChoice.animated = false;
+        AnimatorChoice.refuse = false;
     }
 
     @Test public void dataThatIsNotAnImageIsRefused() {
@@ -322,5 +367,24 @@ public class ImagePanelTest {
         Bitmap target = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         zoom.draw(new Canvas(target));
         assertNotNull(zoom);
+    }
+
+    @Test public void aGifOnDiskGoesThroughTheAnimator() throws Exception {
+        AnimatorChoice.refuse = true;
+        java.io.File f = new java.io.File(ctx.getCacheDir(), "dot.gif");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+            out.write(gif());
+        }
+        View root = ImagePanel.build(ctx, new Source.FileSource(f), gif());
+        assertNotNull("the still decoder takes over",
+                find(root, ImagePanel.ZoomImageView.class, null));
+    }
+
+    @Test public void aGifBehindAContentUriGoesThroughTheAnimator() {
+        AnimatorChoice.refuse = true;
+        Source s = Source.forUri(ctx, android.net.Uri.parse("content://com.vanipy.tengok.test/dot.gif"));
+        View root = ImagePanel.build(ctx, s, gif());
+        assertNotNull("the still decoder takes over",
+                find(root, ImagePanel.ZoomImageView.class, null));
     }
 }
