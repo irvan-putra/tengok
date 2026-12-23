@@ -28,7 +28,17 @@ public final class PdfPanel {
     private static final long MAX_PIXELS = 12_000_000L;
 
     private final Object lock = new Object();
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker;
+
+    PdfPanel() {
+        this(Executors.newSingleThreadExecutor());
+    }
+
+    /** The executor is a parameter so a test can hold a render back and let it
+     *  land after the panel is released, instead of racing the real thread. */
+    PdfPanel(ExecutorService worker) {
+        this.worker = worker;
+    }
     private ParcelFileDescriptor fd;
     private PdfRenderer renderer;
     private boolean released;

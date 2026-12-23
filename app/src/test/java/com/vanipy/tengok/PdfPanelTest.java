@@ -141,6 +141,51 @@ public class PdfPanelTest {
         panel.release();
     }
 
+    /** An executor that holds tasks until the test runs them. */
+    static class HeldExecutor extends java.util.concurrent.AbstractExecutorService {
+        private final java.util.List<Runnable> queued = new java.util.ArrayList<>();
+
+        @Override public void execute(Runnable r) {
+            queued.add(r);
+        }
+
+        void runAll() {
+            java.util.List<Runnable> copy = new java.util.ArrayList<>(queued);
+            queued.clear();
+            for (Runnable r : copy) r.run();
+        }
+
+        @Override public void shutdown() {
+        }
+
+        @Override public java.util.List<Runnable> shutdownNow() {
+            return java.util.Collections.emptyList();
+        }
+
+        @Override public boolean isShutdown() {
+            return false;
+        }
+
+        @Override public boolean isTerminated() {
+            return false;
+        }
+
+        @Override public boolean awaitTermination(long t, java.util.concurrent.TimeUnit u) {
+            return true;
+        }
+    }
+
+    @Test public void aRenderThatLandsAfterReleaseIsDropped() throws Exception {
+        FakeRenderer.pages = 1;
+        HeldExecutor held = new HeldExecutor();
+        PdfPanel panel = new PdfPanel(held);
+        panel.build(ctx, onDisk());
+        panel.release();
+        held.runAll();
+        settle();
+        panel.release();
+    }
+
     @Test public void aPdfWithPagesShowsTheFirstOne() throws Exception {
         FakeRenderer.pages = 3;
         PdfPanel panel = new PdfPanel();
