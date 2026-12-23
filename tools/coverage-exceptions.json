@@ -32,6 +32,22 @@
     237
    ],
    "reason": "the debug chord receiver checks gameView != null before injecting a chord. gameView is final and assigned in the constructor, so the null side cannot happen; the check guards the day the view becomes optional."
+  },
+  {
+   "file": "com/vanipy/tengok/midi/GameController.java",
+   "lines": [
+    76
+   ],
+   "reason": "the ticker's own released guard. release() calls handler.removeCallbacksAndMessages(null), and the ticker runs on the main thread, so a tick cannot be in flight when released flips; the check guards a ticker that outlives its handler."
+  },
+  {
+   "file": "com/vanipy/tengok/midi/GameController.java",
+   "lines": [
+    263,
+    283,
+    352
+   ],
+   "reason": "the prepared-with-no-backing combination: releaseBacking sets prepared = false before it nulls the backing, and the backing is only nulled there, so prepared true with backing == null cannot happen. Those operand sides are the contract for a release path that stops doing the two in that order."
   }
  ]
 }

@@ -201,6 +201,18 @@ public class GameControllerRefusedPlayerTest {
         c.release();
     }
 
+    @Test public void aRoundThatEndsWhileThePlayerRefusesToPauseStillEnds() {
+        readyTrack(400);
+        GameController c = game();
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "play").performClick();
+        RefusingPlayer.refusePause = true;
+        settle(900);                     // the track runs out with pausing refused
+        assertNotNull("the round still ended", find(c.view(), TextView.class, "done!"));
+        c.release();
+    }
+
     @Test public void aReleaseThePlayerRefusesStillClosesTheRound() {
         readyTrack(30_000);
         GameController c = game();
