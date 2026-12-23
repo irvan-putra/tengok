@@ -15,7 +15,7 @@ permissions:
 jobs:
   coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -28,7 +28,16 @@ jobs:
             ~/.gradle/caches
             ~/.m2/repository
           key: robolectric-${{ runner.os }}-${{ hashFiles('app/build.gradle', 'build.gradle', 'settings.gradle', 'gradle.properties') }}
+      # Two shards, then one report over both exec files. The suite has grown
+      # past what a single run comfortably carries, and a shard is a fixed half
+      # of the test classes by name, so the split is stable rather than
+      # whatever the runner happens to order. The report task reads
+      # build/jacoco-parts/*.exec, which is what the shards write.
+      - name: Unit tests (shard 1 of 2)
+        run: ./gradlew --no-daemon :app:testDebugUnitTest -Pshard=1
+      - name: Unit tests (shard 2 of 2)
+        run: ./gradlew --no-daemon :app:testDebugUnitTest -Pshard=2
       - name: Coverage gate
         run: |
-          ./gradlew --no-daemon :app:jacocoTestReport
+          ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
           python3 tools/coverage-ratchet.py

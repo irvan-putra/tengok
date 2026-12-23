@@ -87,6 +87,42 @@ jacoco {
     toolVersion = "0.8.12"
 }
 
+// Two shards, chosen by name, so no single run has to carry the whole suite.
+// The coverage workflow runs both shards and then the report, so the numbers
+// the gate checks come from this mode: refresh tools/coverage-baseline.json
+// from a sharded run, not from a full one.
+// `-Pshard=1` and `-Pshard=2` each run half the test classes and write their
+// own exec under build/jacoco-parts/, which jacocoTestReport already merges
+// (it reads jacoco-parts/*.exec). Without -Pshard the task behaves exactly as
+// before: every class, one exec, which is what a plain `./gradlew
+// :app:jacocoTestReport` does.
+val shardCount = 2
+val shardIndex = (findProperty("shard") as String?)?.toIntOrNull()
+if (shardIndex != null) {
+    require(shardIndex in 1..shardCount) { "-Pshard must be 1.." + shardCount }
+    val testRoot = file("src/test/java")
+    val shardClasses = fileTree(testRoot) { include("**/*Test.java", "**/*Test.kt") }
+        .files
+        .map {
+            it.relativeTo(testRoot).path.removeSuffix(".java").removeSuffix(".kt")
+                .replace('\\', '.').replace('/', '.')
+        }
+        .sorted()
+        .filterIndexed { i, _ -> i % shardCount == shardIndex - 1 }
+    tasks.withType<Test>().configureEach {
+        if (name != "testDebugUnitTest") return@configureEach
+        description = "Shard " + shardIndex + " of " + shardCount + " of the JVM unit tests."
+        filter {
+            shardClasses.forEach { includeTestsMatching(it) }
+            isFailOnNoMatchingTests = true
+        }
+        extensions.configure<JacocoTaskExtension>("jacoco") {
+            destinationFile = layout.buildDirectory
+                .file("jacoco-parts/shard" + shardIndex + ".exec").get().asFile
+        }
+    }
+}
+
 val appClasses = files(
     fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
         include("com/vanipy/tengok/**")
