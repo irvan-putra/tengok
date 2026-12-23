@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 12502,
-  "branches": 1242,
-  "functions": 217,
-  "lines": 1602
+  "instructions": 12843,
+  "branches": 1279,
+  "functions": 237,
+  "lines": 1672
  },
  "files": {
   "instructions": {
@@ -23,7 +23,7 @@
    "com/vanipy/tengok/Recents.java": 194,
    "com/vanipy/tengok/SafeXml.java": 124,
    "com/vanipy/tengok/Sniffer.java": 749,
-   "com/vanipy/tengok/Source.java": 29,
+   "com/vanipy/tengok/Source.java": 370,
    "com/vanipy/tengok/SvgModel.java": 5040,
    "com/vanipy/tengok/SvgPanel.java": 0,
    "com/vanipy/tengok/TextPanel.java": 0,
@@ -62,7 +62,7 @@
    "com/vanipy/tengok/Recents.java": 23,
    "com/vanipy/tengok/SafeXml.java": 10,
    "com/vanipy/tengok/Sniffer.java": 177,
-   "com/vanipy/tengok/Source.java": 0,
+   "com/vanipy/tengok/Source.java": 37,
    "com/vanipy/tengok/SvgModel.java": 462,
    "com/vanipy/tengok/SvgPanel.java": 0,
    "com/vanipy/tengok/TextPanel.java": 0,
@@ -100,7 +100,7 @@
    "com/vanipy/tengok/Recents.java": 7,
    "com/vanipy/tengok/SafeXml.java": 4,
    "com/vanipy/tengok/Sniffer.java": 9,
-   "com/vanipy/tengok/Source.java": 3,
+   "com/vanipy/tengok/Source.java": 23,
    "com/vanipy/tengok/SvgModel.java": 46,
    "com/vanipy/tengok/SvgPanel.java": 0,
    "com/vanipy/tengok/TextPanel.java": 0,
@@ -139,7 +139,7 @@
    "com/vanipy/tengok/Recents.java": 35,
    "com/vanipy/tengok/SafeXml.java": 28,
    "com/vanipy/tengok/Sniffer.java": 85,
-   "com/vanipy/tengok/Source.java": 9,
+   "com/vanipy/tengok/Source.java": 79,
    "com/vanipy/tengok/SvgModel.java": 517,
    "com/vanipy/tengok/SvgPanel.java": 0,
    "com/vanipy/tengok/TextPanel.java": 0,
