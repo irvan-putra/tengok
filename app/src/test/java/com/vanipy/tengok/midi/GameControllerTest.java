@@ -395,6 +395,36 @@ public class GameControllerTest {
         v.layout(0, 0, 1080, 1920);
     }
 
+    @Test public void nothingRunsOnceTheRoundIsReleased() throws Exception {
+        readyTrack(30_000);
+        GameController c = game(song(0, 6, 0.5), 0, null);
+        c.start();
+        settle(60);
+        c.release();
+        for (String name : new String[] {"tick", "updateScoreLine", "onSkipToNext", "resumeBacking",
+                "releaseBacking"}) {
+            java.lang.reflect.Method m = GameController.class.getDeclaredMethod(name);
+            m.setAccessible(true);
+            m.invoke(c);
+        }
+        java.lang.reflect.Method strike = GameController.class.getDeclaredMethod(
+                "strike", int.class, int.class, long.class);
+        strike.setAccessible(true);
+        strike.invoke(c, 60, 100, 0L);
+        java.lang.reflect.Method scrub = GameController.class.getDeclaredMethod("scrubTo", int.class);
+        scrub.setAccessible(true);
+        scrub.invoke(c, 500);
+        java.lang.reflect.Method seek = GameController.class.getDeclaredMethod(
+                "seekSongMs", double.class, String.class);
+        seek.setAccessible(true);
+        seek.invoke(c, 500.0, "TEST");
+        java.lang.reflect.Method done = GameController.class.getDeclaredMethod("finishRound");
+        done.setAccessible(true);
+        done.invoke(c);
+        settle(80);
+        assertNotNull("the round stayed closed", c.view());
+    }
+
     @Test public void aPhoneWithoutMidiHardwareOffersOnlyTheKeys() {
         readyTrack(30_000);
         org.robolectric.shadows.ShadowPackageManager pm = org.robolectric.Shadows.shadowOf(ctx.getPackageManager());
