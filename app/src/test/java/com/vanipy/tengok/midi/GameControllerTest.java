@@ -22,8 +22,17 @@ import java.util.List;
 
 /** The game screen: its controls, its clock, its judging and leaving it. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 34, shadows = {GameControllerTest.EmptyMidi.class})
 public class GameControllerTest {
+
+    /** A MIDI service with no devices on it: the phone supports MIDI, nothing is plugged in. */
+    @org.robolectric.annotation.Implements(android.media.midi.MidiManager.class)
+    public static class EmptyMidi {
+        @org.robolectric.annotation.Implementation
+        protected android.media.midi.MidiDeviceInfo[] getDevices() {
+            return new android.media.midi.MidiDeviceInfo[0];
+        }
+    }
 
     private final Context ctx = RuntimeEnvironment.getApplication();
 
@@ -471,6 +480,7 @@ public class GameControllerTest {
         org.robolectric.shadows.ShadowPackageManager pm = org.robolectric.Shadows.shadowOf(ctx.getPackageManager());
         pm.setSystemFeature(android.content.pm.PackageManager.FEATURE_MIDI, false);
         try {
+            readyTrack(30_000);
             GameController c = game(song(0, 6, 0.5), 0, null);
             c.start();
             settle(50);
@@ -483,6 +493,32 @@ public class GameControllerTest {
             c.release();
         } finally {
             pm.setSystemFeature(android.content.pm.PackageManager.FEATURE_MIDI, true);
+        }
+    }
+
+    @Test public void aPhoneWithMidiSupportOffersTheConnectedKeyboard() {
+        org.robolectric.shadows.ShadowPackageManager pm =
+                org.robolectric.Shadows.shadowOf(ctx.getPackageManager());
+        pm.setSystemFeature(android.content.pm.PackageManager.FEATURE_MIDI, true);
+        android.media.midi.MidiManager manager = org.robolectric.shadow.api.Shadow
+                .newInstanceOf(android.media.midi.MidiManager.class);
+        Context base = ((android.content.ContextWrapper) ctx).getBaseContext();
+        org.robolectric.shadows.ShadowContextImpl shadowCtx =
+                org.robolectric.shadow.api.Shadow.extract(base);
+        shadowCtx.setSystemService(android.content.Context.MIDI_SERVICE, manager);
+        try {
+            readyTrack(30_000);
+            GameController c = game(song(0, 6, 0.5), 0, null);
+            c.start();
+            settle(50);
+            TextView label = find(c.view(), TextView.class, "Your part:");
+            assertNotNull("the lane names the part", label);
+            assertTrue("the label offers the connected keyboard: " + label.getText(),
+                    label.getText().toString().contains("connected MIDI keyboard"));
+            c.release();
+        } finally {
+            shadowCtx.removeSystemService(android.content.Context.MIDI_SERVICE);
+            pm.setSystemFeature(android.content.pm.PackageManager.FEATURE_MIDI, false);
         }
     }
 
