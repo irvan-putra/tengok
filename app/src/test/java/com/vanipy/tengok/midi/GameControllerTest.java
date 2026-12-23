@@ -721,12 +721,17 @@ public class GameControllerTest {
     }
 
     @Test public void aSkipTapWhileTheClockIsFrozenIsIgnored() {
+        readyTrack(30_000);
         GameController c = game(song(0, 6, 1.0), 0, null);
         c.start();
         settle(60);
         find(c.view(), Button.class, "wait for me: off").performClick();
         find(c.view(), Button.class, "play").performClick();
         settle(400);                     // frozen, waiting for the player
+        TextView clock = find(c.view(), TextView.class, " / ");
+        String held = clock.getText().toString();
+        settle(300);
+        assertEquals("the clock really is held on the note", held, clock.getText().toString());
         GameView lane = find(c.view(), GameView.class, null);
         layOut(c.view());
         long t = android.os.SystemClock.uptimeMillis();
@@ -992,6 +997,7 @@ public class GameControllerTest {
     }
 
     @Test public void aSkipWhileTheClockIsFrozenIsIgnored() throws Exception {
+        readyTrack(30_000);
         GameController c = game(song(0, 6, 1.0), 0, null);
         c.start();
         settle(60);
@@ -999,7 +1005,11 @@ public class GameControllerTest {
         Button play = find(c.view(), Button.class, "play");
         play.performClick();
         settle(400);                       // frozen, waiting for the player
-        assertEquals("the clock really is frozen on the note", "play", play.getText().toString());
+        assertEquals("the round is held, not paused by a hand", "play", play.getText().toString());
+        TextView clock = find(c.view(), TextView.class, " / ");
+        String held = clock.getText().toString();
+        settle(300);
+        assertEquals("the clock really is frozen on the note", held, clock.getText().toString());
         java.lang.reflect.Method skip = GameController.class.getDeclaredMethod("onSkipToNext");
         skip.setAccessible(true);
         skip.invoke(c);                    // the tap is already spoken for by the wait
@@ -1054,5 +1064,29 @@ public class GameControllerTest {
         } finally {
             blocked.delete();
         }
+    }
+
+
+
+    @Test public void waitModeWithEveryNoteAlreadyJudgedLetsTheTrackFinish() throws Exception {
+        readyTrack(30_000);
+        // both notes land together, so a strike each judges the round while the
+        // music is still ahead of it
+        GameController c = game(song(0, 2, 0.0), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        java.lang.reflect.Method strike = GameController.class.getDeclaredMethod(
+                "strike", int.class, int.class, long.class);
+        strike.setAccessible(true);
+        strike.invoke(c, 60, 100, 0L);
+        strike.invoke(c, 61, 100, 0L);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(150);              // the clock runs, but there is no note left to wait at
+        assertNotNull("the round ends rather than waiting at a note that is gone",
+                find(c.view(), TextView.class, "done!"));
+        assertEquals("and the track is stopped with it", "play", play.getText().toString());
+        c.release();
     }
 }
