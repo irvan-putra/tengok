@@ -880,6 +880,44 @@ public class ViewerActivityTest {
                 find(screen(c.get()), TextView.class, "can't read this Office file"));
     }
 
+    @Test public void aZipReadThatLandsWhileTheScreenIsFinishingSaysNothing() throws Exception {
+        GatedStream stream = new GatedStream(paddedZip("readme.txt", "inside"));
+        ActivityController<ViewerActivity> c = openStreamed("slow.zip", null, stream);
+        settle();
+        c.get().finish();
+        stream.release();
+        settle();
+        assertNull("the listing that arrived on the way out draws nothing",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
+    @Test public void anOfficeReadThatLandsWhileTheScreenIsFinishingSaysNothing() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
+        GatedStream stream = new GatedStream(paddedZip("word/document.xml", doc));
+        ActivityController<ViewerActivity> c = openStreamed("slow.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
+        settle();
+        c.get().finish();
+        stream.release();
+        settle();
+        assertNull("the preview that arrived on the way out draws nothing",
+                find(screen(c.get()), TextView.class, "Text preview, not the real layout"));
+    }
+
+    @Test public void anOfficeFailureThatLandsWhileTheScreenIsFinishingSaysNothing() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
+        GatedStream stream = new GatedStream(paddedZip("word/document.xml", doc));
+        ActivityController<ViewerActivity> c = openStreamed("slow.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
+        settle();
+        c.get().finish();
+        stream.failAfterRelease();
+        stream.release();
+        settle();
+        assertNull("the failure that arrived on the way out draws nothing",
+                find(screen(c.get()), TextView.class, "can't read this Office file"));
+    }
+
     @Test public void aHashThatLandsWhileTheScreenIsFinishingIsDropped() throws Exception {
         GatedStream stream = new GatedStream(padded(png(4, 4)));
         ActivityController<ViewerActivity> c = openStreamed("slow.png", "image/png", stream);
