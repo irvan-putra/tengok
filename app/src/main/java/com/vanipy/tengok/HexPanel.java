@@ -115,7 +115,8 @@ public class HexPanel {
                 return off;
             }
         }
-        try (InputStream in = source.open()) {
+        InputStream in = source.open();
+        try {
             long left = offset;
             while (left > 0) {
                 long skipped = in.skip(left);
@@ -128,6 +129,8 @@ public class HexPanel {
             int off = 0, r;
             while (off < buf.length && (r = in.read(buf, off, buf.length - off)) >= 0) off += r;
             return off;
+        } finally {
+            in.close();
         }
     }
 }

@@ -217,4 +217,23 @@ public class HexPanelTest {
         assertNotNull("the panel says the read did not finish",
                 find(view, TextView.class, "could not read"));
     }
+
+    @Test public void aStreamThatFailsToReadAndToCloseSaysTheReadCouldNotHappen() {
+        Source both = new Source() {
+            @Override public InputStream open() {
+                return new InputStream() {
+                    @Override public int read() throws IOException {
+                        throw new IOException("the provider dropped the read");
+                    }
+
+                    @Override public void close() throws IOException {
+                        throw new IOException("and the close");
+                    }
+                };
+            }
+        };
+        View view = HexPanel.build(ctx, both);
+        assertNotNull("the panel says the read did not finish",
+                find(view, TextView.class, "could not read"));
+    }
 }
