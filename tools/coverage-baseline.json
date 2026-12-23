@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 29888,
-  "branches": 2643,
+  "instructions": 29865,
+  "branches": 2641,
   "functions": 608,
-  "lines": 4805
+  "lines": 4802
  },
  "files": {
   "instructions": {
@@ -31,7 +31,7 @@
    "com/vanipy/tengok/SvgPanel.java": 719,
    "com/vanipy/tengok/TextPanel.java": 156,
    "com/vanipy/tengok/Ui.java": 170,
-   "com/vanipy/tengok/VideoPanel.java": 751,
+   "com/vanipy/tengok/VideoPanel.java": 728,
    "com/vanipy/tengok/ViewerActivity.java": 1570,
    "com/vanipy/tengok/ZipIndex.java": 640,
    "com/vanipy/tengok/midi/CameraPlan.java": 648,
@@ -71,7 +71,7 @@
    "com/vanipy/tengok/SvgModel.java": 462,
    "com/vanipy/tengok/SvgPanel.java": 43,
    "com/vanipy/tengok/TextPanel.java": 6,
-   "com/vanipy/tengok/VideoPanel.java": 54,
+   "com/vanipy/tengok/VideoPanel.java": 52,
    "com/vanipy/tengok/ViewerActivity.java": 126,
    "com/vanipy/tengok/ZipIndex.java": 63,
    "com/vanipy/tengok/midi/CameraPlan.java": 42,
@@ -155,7 +155,7 @@
    "com/vanipy/tengok/SvgPanel.java": 123,
    "com/vanipy/tengok/TextPanel.java": 34,
    "com/vanipy/tengok/Ui.java": 36,
-   "com/vanipy/tengok/VideoPanel.java": 139,
+   "com/vanipy/tengok/VideoPanel.java": 136,
    "com/vanipy/tengok/ViewerActivity.java": 338,
    "com/vanipy/tengok/ZipIndex.java": 69,
    "com/vanipy/tengok/midi/CameraPlan.java": 103,
