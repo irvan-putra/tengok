@@ -190,4 +190,23 @@ public class GameScoringTest {
         s.tick(12400 + GameScoring.GOOD_LATE_MS + 1);
         assertEquals(1, s.miss());
     }
+
+    @Test
+    public void anIndexOutsideTheTrackAnswersMinusOne() {
+        GameScoring s = new GameScoring(song(12.0, 13.0), 1);
+        assertEquals(-1, s.noteStartMs(-1), 0.001);
+        assertEquals(-1, s.noteStartMs(2), 0.001);
+        assertEquals(-1, s.notePitch(-1));
+        assertEquals(-1, s.notePitch(2));
+    }
+
+    @Test
+    public void thePitchAndTheNoteListComeFromTheTrack() {
+        MidiFile m = song(12.0, 13.0);
+        m.notes.get(0).pitch = 64;
+        GameScoring s = new GameScoring(m, 1);
+        assertEquals(64, s.notePitch(0));
+        assertEquals(2, s.allNotes().size());
+        assertEquals(12000.0, s.noteStartMs(0), 0.001);
+    }
 }
