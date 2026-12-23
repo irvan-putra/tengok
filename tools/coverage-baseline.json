@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 14034,
-  "branches": 1338,
-  "functions": 269,
-  "lines": 1915
+  "instructions": 14485,
+  "branches": 1367,
+  "functions": 280,
+  "lines": 2001
  },
  "files": {
   "instructions": {
@@ -14,7 +14,7 @@
    "com/vanipy/tengok/DiagLog.java": 162,
    "com/vanipy/tengok/ExplorerActivity.java": 0,
    "com/vanipy/tengok/HexPanel.java": 462,
-   "com/vanipy/tengok/ImagePanel.java": 0,
+   "com/vanipy/tengok/ImagePanel.java": 451,
    "com/vanipy/tengok/MainActivity.java": 0,
    "com/vanipy/tengok/Meta.java": 77,
    "com/vanipy/tengok/OfficePanel.java": 160,
@@ -53,7 +53,7 @@
    "com/vanipy/tengok/DiagLog.java": 14,
    "com/vanipy/tengok/ExplorerActivity.java": 0,
    "com/vanipy/tengok/HexPanel.java": 38,
-   "com/vanipy/tengok/ImagePanel.java": 0,
+   "com/vanipy/tengok/ImagePanel.java": 29,
    "com/vanipy/tengok/MainActivity.java": 0,
    "com/vanipy/tengok/Meta.java": 4,
    "com/vanipy/tengok/OfficePanel.java": 12,
@@ -91,7 +91,7 @@
    "com/vanipy/tengok/DiagLog.java": 7,
    "com/vanipy/tengok/ExplorerActivity.java": 0,
    "com/vanipy/tengok/HexPanel.java": 6,
-   "com/vanipy/tengok/ImagePanel.java": 0,
+   "com/vanipy/tengok/ImagePanel.java": 11,
    "com/vanipy/tengok/MainActivity.java": 0,
    "com/vanipy/tengok/Meta.java": 3,
    "com/vanipy/tengok/OfficePanel.java": 3,
@@ -130,7 +130,7 @@
    "com/vanipy/tengok/DiagLog.java": 39,
    "com/vanipy/tengok/ExplorerActivity.java": 0,
    "com/vanipy/tengok/HexPanel.java": 81,
-   "com/vanipy/tengok/ImagePanel.java": 0,
+   "com/vanipy/tengok/ImagePanel.java": 86,
    "com/vanipy/tengok/MainActivity.java": 0,
    "com/vanipy/tengok/Meta.java": 11,
    "com/vanipy/tengok/OfficePanel.java": 33,
