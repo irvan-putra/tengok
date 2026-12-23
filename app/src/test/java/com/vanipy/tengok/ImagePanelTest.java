@@ -484,4 +484,13 @@ public class ImagePanelTest {
             assertTrue(expected.getMessage().contains("could not be decoded"));
         }
     }
+
+    @Test public void anAnimatedGifIsStartedAndExplained() {
+        AnimatorChoice.animated = true;
+        byte[] gif = gif();
+        View root = ImagePanel.build(ctx, bytes("dot.gif", gif), gif);
+        assertNotNull("the animation is on screen", find(root, android.widget.ImageView.class, null));
+        assertNotNull("and the screen says what it is",
+                find(root, TextView.class, "animated GIF"));
+    }
 }
