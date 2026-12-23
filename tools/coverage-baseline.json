@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 18681,
-  "branches": 1647,
+  "instructions": 18713,
+  "branches": 1649,
   "functions": 376,
-  "lines": 2787
+  "lines": 2797
  },
  "files": {
   "instructions": {
@@ -12,7 +12,7 @@
    "com/vanipy/tengok/ConvertPanel.java": 394,
    "com/vanipy/tengok/CrashLog.java": 147,
    "com/vanipy/tengok/DiagLog.java": 199,
-   "com/vanipy/tengok/ExplorerActivity.java": 819,
+   "com/vanipy/tengok/ExplorerActivity.java": 851,
    "com/vanipy/tengok/HexPanel.java": 462,
    "com/vanipy/tengok/ImagePanel.java": 522,
    "com/vanipy/tengok/MainActivity.java": 0,
@@ -51,7 +51,7 @@
    "com/vanipy/tengok/ConvertPanel.java": 32,
    "com/vanipy/tengok/CrashLog.java": 26,
    "com/vanipy/tengok/DiagLog.java": 14,
-   "com/vanipy/tengok/ExplorerActivity.java": 54,
+   "com/vanipy/tengok/ExplorerActivity.java": 56,
    "com/vanipy/tengok/HexPanel.java": 38,
    "com/vanipy/tengok/ImagePanel.java": 37,
    "com/vanipy/tengok/MainActivity.java": 0,
@@ -128,7 +128,7 @@
    "com/vanipy/tengok/ConvertPanel.java": 85,
    "com/vanipy/tengok/CrashLog.java": 29,
    "com/vanipy/tengok/DiagLog.java": 45,
-   "com/vanipy/tengok/ExplorerActivity.java": 159,
+   "com/vanipy/tengok/ExplorerActivity.java": 169,
    "com/vanipy/tengok/HexPanel.java": 81,
    "com/vanipy/tengok/ImagePanel.java": 99,
    "com/vanipy/tengok/MainActivity.java": 0,

@@ -96,10 +96,22 @@ public class ExplorerActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         setContentView(root);
 
-        Uri rootDoc = DocumentsContract.buildDocumentUriUsingTree(
-                tree, DocumentsContract.getTreeDocumentId(tree));
         String rootName = getIntent().getStringExtra("tree_name");
         if (rootName == null || rootName.isEmpty()) rootName = treeName(tree);
+        Uri rootDoc = null;
+        try {
+            rootDoc = DocumentsContract.buildDocumentUriUsingTree(
+                    tree, DocumentsContract.getTreeDocumentId(tree));
+        } catch (RuntimeException e) {
+            // A uri that is not a folder link cannot be browsed: say so instead
+            // of throwing out of onCreate and taking the whole screen down.
+            DiagLog.log(this, "ERR explorer op=tree ex=" + e.getClass().getName());
+        }
+        if (rootDoc == null) {
+            titleView.setText(rootName);
+            render(new ArrayList<>(), "this folder couldn't be read: the link to it is not a folder link");
+            return;
+        }
         docStack.add(rootDoc);
         nameStack.add(rootName);
         reload();

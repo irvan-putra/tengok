@@ -276,6 +276,15 @@ public class ExplorerActivityTest {
                 .get(), "picked folder"));
     }
 
+    @Test public void aTreeUriWithNoTreeIdFallsBackInsteadOfCrashing() {
+        Docs.FOLDERS.put("anything", new ArrayList<>());
+        ActivityController<ExplorerActivity> c =
+                open(Uri.parse("content://" + AUTHORITY + "/document/x"));
+        settle();
+        assertNotNull("the fallback name is shown", row(c.get(), "picked folder"));
+        assertNotNull("and the folder is reported unreadable", row(c.get(), "Folder not readable"));
+    }
+
     @Test public void accessThatHasExpiredIsExplained() {
         Docs.failWith = new SecurityException("no grant");
         ActivityController<ExplorerActivity> c = open(TREE);
