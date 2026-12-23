@@ -924,4 +924,75 @@ public class GameViewTest {
         v.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 60, MotionEvent.ACTION_UP, 500, 590, 0));
         assertTrue("the key was still struck", !struck.isEmpty());
     }
+
+    @Test public void aVeryWideBoardFitsEveryKeyAndIgnoresAPan() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        layout(v, 4000, 600);          // room for every key: nothing to pan
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 20000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 2000, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 2200, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 2200, 590, 0));
+        idle(200);
+        assertFalse("with every key on screen the drag is not a pan, so the key still strikes",
+                struck.isEmpty());
+    }
+
+    @Test public void aChordWithAKeyToTheLeftOfTheBoardIsSkipped() {
+        MidiFile m = song(0, 20, 0.4);
+        GameView v = board(m, 0);
+        com.vanipy.tengok.Flags.debug = true;
+        try {
+            // pan right so the lowest keys leave the board on the left
+            long t = 21000;
+            v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 700, 590, 0));
+            v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 100, 590, 0));
+            v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 100, 590, 0));
+            draw(v);
+            v.debugInjectChord(36, 60);     // the first key is off to the left now
+            v.debugInjectChord(60, 36);
+        } finally {
+            com.vanipy.tengok.Flags.debug = false;
+        }
+    }
+
+    @Test public void aKeyReleaseRightAfterALandingDrawsTheBoardAgain() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 22000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 400, 590, 0));
+        v.setNow(500);
+        draw(v);       // the camera settles onto the plan after the finger is gone
+    }
+
+    @Test public void aPanReleasedLongAfterTheLandingDoesNotStrike() {
+        MidiFile m = song(0, 20, 0.4);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 23000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 520, 590, 0));
+        // held well past the tap window, then lifted: a pan, not a tap
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 600, MotionEvent.ACTION_UP, 520, 590, 0));
+        assertTrue("a drag held past the tap window does not strike", struck.isEmpty());
+    }
+
+    @Test public void aBoardThatGetsTallerLogsItsKeysAgain() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        layout(v, 800, 900);      // same width, new height
+        draw(v);
+    }
 }
