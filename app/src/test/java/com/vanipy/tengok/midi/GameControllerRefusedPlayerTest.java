@@ -41,10 +41,22 @@ public class GameControllerRefusedPlayerTest {
         static boolean refuseStart;
         static boolean refuseSeek;
         static boolean refusePosition;
+        static boolean refusePause;
+        static boolean refuseReset;
 
         @Implementation @Override protected void start() {
             if (refuseStart) throw new IllegalStateException("the player refused to start");
             super.start();
+        }
+
+        @Implementation @Override protected void _pause() {
+            if (refusePause) throw new IllegalStateException("the player refused to pause");
+            super._pause();
+        }
+
+        @Implementation @Override protected void _reset() {
+            if (refuseReset) throw new IllegalStateException("the player refused to reset");
+            super._reset();
         }
 
         @Implementation @Override protected void seekTo(int msec) {
@@ -64,6 +76,8 @@ public class GameControllerRefusedPlayerTest {
         RefusingPlayer.refuseStart = false;
         RefusingPlayer.refuseSeek = false;
         RefusingPlayer.refusePosition = false;
+        RefusingPlayer.refusePause = false;
+        RefusingPlayer.refuseReset = false;
     }
 
     private void readyTrack(int durationMs) {
@@ -170,6 +184,39 @@ public class GameControllerRefusedPlayerTest {
                 .onStopTrackingTouch(timeline);
         settle(80);
         assertNotNull("the round is still up", find(c.view(), TextView.class, " / "));
+        c.release();
+    }
+
+    @Test public void aFreezeThePlayerRefusesStillStopsTheRound() {
+        readyTrack(30_000);
+        GameController c = game();
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        find(c.view(), Button.class, "play").performClick();
+        RefusingPlayer.refusePause = true;
+        settle(400);                     // the clock reaches the first note and freezes
+        assertNotNull("the round froze at the note instead of crashing",
+                find(c.view(), TextView.class, " / "));
+        c.release();
+    }
+
+    @Test public void aReleaseThePlayerRefusesStillClosesTheRound() {
+        readyTrack(30_000);
+        GameController c = game();
+        c.start();
+        settle(60);
+        RefusingPlayer.refuseReset = true;
+        c.release();                     // the player will not give the track back
+    }
+
+    @Test public void aReceiverThatCannotBeUnregisteredDoesNotStopTheClose() {
+        readyTrack(30_000);
+        GameController c = game();
+        c.start();
+        settle(60);
+        org.robolectric.Shadows.shadowOf((android.app.Application) ctx)
+                .clearRegisteredReceivers();   // the chord receiver is already gone
         c.release();
     }
 
