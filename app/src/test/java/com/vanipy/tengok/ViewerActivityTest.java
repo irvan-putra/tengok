@@ -819,6 +819,78 @@ public class ViewerActivityTest {
         return plain;
     }
 
+    private static void switchKind(ViewerActivity a, Sniffer.Kind kind) throws Exception {
+        java.lang.reflect.Method m =
+                ViewerActivity.class.getDeclaredMethod("showKind", Sniffer.Kind.class);
+        m.setAccessible(true);
+        m.invoke(a, kind);
+    }
+
+    @Test public void aZipReadThatLandsAfterTheKindChangedSaysNothing() throws Exception {
+        GatedStream stream = new GatedStream(paddedZip("readme.txt", "inside"));
+        ActivityController<ViewerActivity> c = openStreamed("slow.zip", null, stream);
+        settle();
+        switchKind(c.get(), Sniffer.Kind.HEX);
+        settle();
+        stream.release();
+        settle();
+        assertNull("the late listing does not draw over the bytes",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
+    @Test public void aZipFailureThatLandsAfterTheKindChangedSaysNothing() throws Exception {
+        GatedStream stream = new GatedStream(paddedZip("readme.txt", "inside"));
+        ActivityController<ViewerActivity> c = openStreamed("slow.zip", null, stream);
+        settle();
+        switchKind(c.get(), Sniffer.Kind.HEX);
+        settle();
+        stream.failAfterRelease();
+        stream.release();
+        settle();
+        assertNull("the late failure draws nothing over the bytes",
+                find(screen(c.get()), TextView.class, "couldn't list this ZIP"));
+    }
+
+    @Test public void anOfficeReadThatLandsAfterTheKindChangedSaysNothing() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
+        GatedStream stream = new GatedStream(paddedZip("word/document.xml", doc));
+        ActivityController<ViewerActivity> c = openStreamed("slow.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
+        settle();
+        switchKind(c.get(), Sniffer.Kind.HEX);
+        settle();
+        stream.release();
+        settle();
+        assertNull("the late preview does not draw over the bytes",
+                find(screen(c.get()), TextView.class, "Text preview, not the real layout"));
+    }
+
+    @Test public void anOfficeFailureThatLandsAfterTheKindChangedSaysNothing() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
+        GatedStream stream = new GatedStream(paddedZip("word/document.xml", doc));
+        ActivityController<ViewerActivity> c = openStreamed("slow.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
+        settle();
+        switchKind(c.get(), Sniffer.Kind.HEX);
+        settle();
+        stream.failAfterRelease();
+        stream.release();
+        settle();
+        assertNull("the late failure draws nothing over the bytes",
+                find(screen(c.get()), TextView.class, "can't read this Office file"));
+    }
+
+    @Test public void aHashThatLandsWhileTheScreenIsFinishingIsDropped() throws Exception {
+        GatedStream stream = new GatedStream(padded(png(4, 4)));
+        ActivityController<ViewerActivity> c = openStreamed("slow.png", "image/png", stream);
+        settle();
+        assertTrue("the details button is there", click(screen(c.get()), "Details"));
+        c.get().finish();
+        stream.release();
+        settle();
+        assertTrue("the screen is on its way out", c.get().isFinishing());
+    }
+
     @Test public void aVideoInsideAZipOpensAsBytes() throws Exception {
         ActivityController<ViewerActivity> c =
                 open(file("outer.zip", zipOf("clip.mp4", mp4("isom"), false)), null, false, false);
