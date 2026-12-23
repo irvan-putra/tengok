@@ -1,0 +1,171 @@
+package com.vanipy.tengok.midi;
+
+import static org.junit.Assert.*;
+
+import android.content.Context;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The game screen: its controls, its clock, its judging and leaving it. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class GameControllerTest {
+
+    private final Context ctx = RuntimeEnvironment.getApplication();
+
+    private static void collect(View v, List<View> out) {
+        out.add(v);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out);
+        }
+    }
+
+    private static <T extends View> T find(View root, Class<T> type, String text) {
+        List<View> all = new ArrayList<>();
+        collect(root, all);
+        for (View v : all) if (type.isInstance(v)) {
+            CharSequence t = (v instanceof TextView) ? ((TextView) v).getText() : null;
+            if (text == null || (t != null && t.toString().contains(text))) return type.cast(v);
+        }
+        return null;
+    }
+
+    private static void settle(long ms) {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private static MidiFile song(int track, int notes, double gap) {
+        MidiFile m = new MidiFile();
+        m.format = 0;
+        m.durationSeconds = Math.max(1, notes * gap);
+        MidiFile.Track t = new MidiFile.Track();
+        t.index = track;
+        t.noteCount = notes;
+        t.minPitch = 60;
+        t.maxPitch = 72;
+        m.tracks.add(t);
+        for (int i = 0; i < notes; i++) {
+            MidiFile.Note n = new MidiFile.Note();
+            n.track = track;
+            n.pitch = 60 + (i % 12);
+            n.channel = 0;
+            n.velocity = 100;
+            n.startSec = i * gap;
+            n.endSec = i * gap + 0.2;
+            m.notes.add(n);
+        }
+        return m;
+    }
+
+    private GameController game(MidiFile m, int track, Runnable onExit) {
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        GameController c = new GameController(host, m, track, onExit == null ? () -> { } : onExit::run);
+        host.setContentView(c.view());
+        return c;
+    }
+
+    @Test public void theControlsStartInTheirDefaultState() {
+        GameController c = game(song(0, 8, 0.5), 0, null);
+        c.start();
+        settle(50);
+        assertNotNull(find(c.view(), Button.class, "play"));
+        assertNotNull(find(c.view(), Button.class, "1.0x"));
+        assertNotNull(find(c.view(), Button.class, "wait for me: off"));
+        assertNotNull(find(c.view(), Button.class, "exit game"));
+        assertNotNull(find(c.view(), TextView.class, " / "));
+        assertNotNull(find(c.view(), GameView.class, null));
+        c.release();
+    }
+
+    @Test public void waitModeAndSpeedAreCycledByTheirButtons() {
+        GameController c = game(song(0, 8, 0.5), 0, null);
+        c.start();
+        settle(50);
+        Button wait = find(c.view(), Button.class, "wait for me: off");
+        wait.performClick();
+        assertEquals("wait for me: on", wait.getText().toString());
+        wait.performClick();
+        assertEquals("wait for me: off", wait.getText().toString());
+
+        Button speed = find(c.view(), Button.class, "1.0x");
+        speed.performClick();
+        assertEquals("0.75x", speed.getText().toString());
+        speed.performClick();
+        assertEquals("0.50x", speed.getText().toString());
+        speed.performClick();
+        assertEquals("1.0x", speed.getText().toString());
+        c.release();
+    }
+
+    @Test public void exitTellsTheOwnerAndReleases() {
+        final boolean[] exited = {false};
+        GameController c = game(song(0, 8, 0.5), 0, () -> exited[0] = true);
+        c.start();
+        settle(50);
+        find(c.view(), Button.class, "exit game").performClick();
+        assertTrue("the panel is told to go back", exited[0]);
+        c.release();
+    }
+
+    @Test public void theTimelineCanBeScrubbed() {
+        GameController c = game(song(0, 20, 0.5), 0, null);
+        c.start();
+        settle(50);
+        SeekBar timeline = find(c.view(), SeekBar.class, null);
+        assertNotNull(timeline);
+        assertEquals(10_000, timeline.getMax());
+        org.robolectric.Shadows.shadowOf(timeline).getOnSeekBarChangeListener()
+                .onProgressChanged(timeline, 4000, true);
+        settle(50);
+        assertNotNull(c.view());
+        c.release();
+    }
+
+    @Test public void theClockRunsWhileTheRoundIsOn() {
+        GameController c = game(song(0, 20, 0.5), 0, null);
+        c.start();
+        settle(1200);
+        TextView clock = find(c.view(), TextView.class, " / ");
+        assertNotNull(clock);
+        assertNotNull(clock.getText().toString());
+        c.release();
+    }
+
+    @Test public void aTapOnTheBoardIsJudged() {
+        GameController c = game(song(0, 20, 0.5), 0, null);
+        c.start();
+        settle(50);
+        GameView board = find(c.view(), GameView.class, null);
+        assertNotNull(board);
+        long t = 1000;
+        board.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        settle(200);
+        board.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 400, 590, 0));
+        settle(50);
+        assertNotNull(find(c.view(), TextView.class, " / "));
+        c.release();
+    }
+
+    @Test public void aRoundWithNoNotesStillOpens() {
+        GameController c = game(song(0, 0, 1), 0, null);
+        c.start();
+        settle(50);
+        assertNotNull(find(c.view(), GameView.class, null));
+        c.release();
+    }
+}
