@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 28704,
-  "branches": 2309,
-  "functions": 579,
-  "lines": 4602
+  "instructions": 28930,
+  "branches": 2354,
+  "functions": 580,
+  "lines": 4631
  },
  "files": {
   "instructions": {
@@ -41,7 +41,7 @@
    "com/vanipy/tengok/midi/GameView.java": 2441,
    "com/vanipy/tengok/midi/GmNames.java": 598,
    "com/vanipy/tengok/midi/KeyWindow.java": 341,
-   "com/vanipy/tengok/midi/MidiFile.java": 1172,
+   "com/vanipy/tengok/midi/MidiFile.java": 1398,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 195,
    "com/vanipy/tengok/midi/MidiPanel.java": 1205,
    "com/vanipy/tengok/midi/MidiWriter.java": 574,
@@ -81,12 +81,12 @@
    "com/vanipy/tengok/midi/GameView.java": 210,
    "com/vanipy/tengok/midi/GmNames.java": 4,
    "com/vanipy/tengok/midi/KeyWindow.java": 37,
-   "com/vanipy/tengok/midi/MidiFile.java": 97,
+   "com/vanipy/tengok/midi/MidiFile.java": 141,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 31,
    "com/vanipy/tengok/midi/MidiPanel.java": 84,
    "com/vanipy/tengok/midi/MidiWriter.java": 28,
    "com/vanipy/tengok/midi/PianoRollView.java": 22,
-   "com/vanipy/tengok/midi/TonePlayer.java": 5
+   "com/vanipy/tengok/midi/TonePlayer.java": 6
   },
   "functions": {
    "com/vanipy/tengok/AudioPanel.java": 13,
@@ -123,7 +123,7 @@
    "com/vanipy/tengok/midi/GameView.java": 35,
    "com/vanipy/tengok/midi/GmNames.java": 3,
    "com/vanipy/tengok/midi/KeyWindow.java": 18,
-   "com/vanipy/tengok/midi/MidiFile.java": 25,
+   "com/vanipy/tengok/midi/MidiFile.java": 26,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 9,
    "com/vanipy/tengok/midi/MidiPanel.java": 20,
    "com/vanipy/tengok/midi/MidiWriter.java": 7,
@@ -165,7 +165,7 @@
    "com/vanipy/tengok/midi/GameView.java": 386,
    "com/vanipy/tengok/midi/GmNames.java": 6,
    "com/vanipy/tengok/midi/KeyWindow.java": 49,
-   "com/vanipy/tengok/midi/MidiFile.java": 214,
+   "com/vanipy/tengok/midi/MidiFile.java": 243,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 48,
    "com/vanipy/tengok/midi/MidiPanel.java": 204,
    "com/vanipy/tengok/midi/MidiWriter.java": 62,
