@@ -96,4 +96,223 @@ public class OfficeTextTest {
         assertEquals("xl/sharedStrings.xml", OfficeText.resolve("xl/worksheets/", "../sharedStrings.xml"));
         assertEquals("docProps/a.xml", OfficeText.resolve("xl/", "/docProps/a.xml"));
     }
+
+    /** Text that does not compress away: a ZIP entry above 100:1 is refused. */
+    private static String bulk(int n) {
+        char[] a = new char[n];
+        java.util.Random rng = new java.util.Random(7);
+        for (int i = 0; i < n; i++) a[i] = (char) ('a' + rng.nextInt(26));
+        return new String(a);
+    }
+
+    @Test public void pptxWithoutItsRelFallBackToSlideNumbers() throws Exception {
+        String pres = "<p:presentation><p:sldIdLst><p:sldId id='1'/></p:sldIdLst></p:presentation>";
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", pres,
+                "ppt/slides/slide10.xml", "<p:sld><a:p><a:r><a:t>ten</a:t></a:r></a:p></p:sld>",
+                "ppt/slides/slide2.xml", "<p:sld><a:p><a:r><a:t>two</a:t></a:r></a:p></p:sld>",
+                "ppt/slides/slide1.xml", "<p:sld><a:p><a:r><a:t>one</a:t></a:r></a:p></p:sld>"));
+        assertEquals(3, r.sections.size());
+        assertEquals("one", r.sections.get(0).text);
+        assertEquals("two", r.sections.get(1).text);
+        assertEquals("ten", r.sections.get(2).text);
+    }
+
+    @Test public void aSlideThatIsNotThereIsSkipped() throws Exception {
+        String pres = "<p:presentation xmlns:r='r'><p:sldIdLst><p:sldId r:id='rId1'/><p:sldId r:id='rId2'/></p:sldIdLst></p:presentation>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='slides/gone.xml'/>"
+                + "<Relationship Id='rId2' Target='slides/slide2.xml'/></Relationships>";
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", pres, "ppt/_rels/presentation.xml.rels", rels,
+                "ppt/slides/slide2.xml", "<p:sld><a:p><a:r><a:t>here</a:t></a:r></a:p></p:sld>"));
+        assertEquals(1, r.sections.size());
+        assertEquals("here", r.sections.get(0).text);
+    }
+
+    @Test public void aLineBreakOnASlideIsKept() throws Exception {
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", "<p:presentation><p:sldIdLst/></p:presentation>",
+                "ppt/slides/slide1.xml",
+                "<p:sld><a:p><a:r><a:t>top</a:t></a:r><a:br/><a:r><a:t>bottom</a:t></a:r></a:p></p:sld>"));
+        assertEquals("top\nbottom", r.sections.get(0).text);
+    }
+
+    @Test public void aSlideWithNoTextSaysSo() throws Exception {
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", "<p:presentation><p:sldIdLst/></p:presentation>",
+                "ppt/slides/slide1.xml", "<p:sld><p:sp/></p:sld>"));
+        assertEquals("(no text on this slide)", r.sections.get(0).text);
+    }
+
+    @Test public void aWordDocumentPastTheBudgetIsTruncated() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>" + bulk(700_000)
+                + "</w:t></w:r></w:p></w:body></w:document>";
+        OfficeText.Result r = OfficeText.read(zip("word/document.xml", doc));
+        assertTrue("the read says it stopped early", r.truncated);
+        assertTrue(r.sections.get(0).text.length() <= OfficeText.MAX_CHARS);
+    }
+
+    @Test public void aSlidePastTheBudgetIsTruncated() throws Exception {
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", "<p:presentation><p:sldIdLst/></p:presentation>",
+                "ppt/slides/slide1.xml",
+                "<p:sld><a:p><a:r><a:t>" + bulk(700_000) + "</a:t></a:r></a:p></p:sld>"));
+        assertTrue("the read says it stopped early", r.truncated);
+    }
+
+    @Test public void aPresentationWithTooManySlidesStopsAtTheLimit() throws Exception {
+        StringBuilder pres = new StringBuilder("<p:presentation><p:sldIdLst>");
+        StringBuilder rels = new StringBuilder("<Relationships>");
+        for (int n = 1; n <= 205; n++) {
+            pres.append("<p:sldId r:id='rId").append(n).append("'/>");
+            rels.append("<Relationship Id='rId").append(n).append("' Target='slides/slide")
+                    .append(n).append(".xml'/>");
+        }
+        pres.append("</p:sldIdLst></p:presentation>");
+        rels.append("</Relationships>");
+        String[] all = new String[4 + 2 * 205];
+        all[0] = "ppt/presentation.xml";
+        all[1] = pres.toString();
+        all[2] = "ppt/_rels/presentation.xml.rels";
+        all[3] = rels.toString();
+        int k = 4;
+        for (int n = 1; n <= 205; n++) {
+            all[k++] = "ppt/slides/slide" + n + ".xml";
+            all[k++] = "<p:sld><a:p><a:r><a:t>s" + n + "</a:t></a:r></a:p></p:sld>";
+        }
+        OfficeText.Result r = OfficeText.read(zip(all));
+        assertEquals(OfficeText.MAX_SECTIONS, r.sections.size());
+        assertTrue("it says it stopped at the limit", r.truncated);
+    }
+
+    @Test public void aSheetWithoutARelIsSkipped() throws Exception {
+        String wb = "<workbook><sheets><sheet name='Lost' sheetId='1'/></sheets></workbook>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb));
+        assertEquals("Excel workbook (.xlsx)", r.format);
+    }
+
+    @Test public void aSheetWhosePartIsMissingIsSkipped() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='Gone' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/gone.xml'/></Relationships>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels));
+        assertEquals("Excel workbook (.xlsx)", r.format);
+    }
+
+    @Test public void trailingEmptyCellsAreTrimmed() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><si><t>Name</t></si><si><t></t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1' t='s'><v>0</v></c><c r='B1' t='s'><v>1</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("Name\n", r.sections.get(0).text);
+    }
+
+    @Test public void aSharedStringPastTheEndIsBlank() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><si><t>only</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1' t='s'><v>99</v></c></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("(empty sheet)", r.sections.get(0).text);
+    }
+
+    @Test public void aSheetWithTooManyRowsStopsAtTheLimit() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        StringBuilder rows = new StringBuilder();
+        for (int n = 1; n <= OfficeText.MAX_SHEET_ROWS + 5; n++) {
+            rows.append("<row r='").append(n).append("'><c r='A").append(n)
+                    .append("'><v>").append(n).append("</v></c></row>");
+        }
+        String sheet = "<worksheet><sheetData>" + rows + "</sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
+        assertTrue("it says it stopped at the row limit", r.truncated);
+    }
+
+    @Test public void columnLabelsAreRead() {
+        assertEquals(27, OfficeText.column("ab7", 9));
+        assertEquals(9, OfficeText.column("ZZZZZ1", 9));
+        assertEquals(9, OfficeText.column("", 9));
+        assertEquals(9, OfficeText.column("1", 9));
+        assertEquals(0, OfficeText.column("A", 9));
+    }
+
+    @Test public void pathsWithDotSegmentsResolve() {
+        assertEquals("xl/a.xml", OfficeText.resolve("xl/", "./a.xml"));
+        assertEquals("a.xml", OfficeText.resolve("", "a.xml"));
+        assertEquals("x", OfficeText.resolve("../", "x"));
+    }
+
+    @Test public void aWordDocumentWithACarriageReturnAndStrayText() throws Exception {
+        String doc = "<w:document><w:body><w:p>stray<w:r><w:t>a</w:t><w:cr/><w:t>b</w:t></w:r></w:p></w:body></w:document>";
+        OfficeText.Result r = OfficeText.read(zip("word/document.xml", doc));
+        assertTrue("only the run's text is kept", r.sections.get(0).text.contains("a\nb"));
+        assertFalse("the stray text is not", r.sections.get(0).text.contains("stray"));
+    }
+
+    @Test public void aSlideKeepsOnlyItsTextRuns() throws Exception {
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", "<p:presentation><p:sldIdLst/></p:presentation>",
+                "ppt/slides/slide1.xml",
+                "<p:sld>stray<a:p><a:r><a:t>x</a:t></a:r></a:p></p:sld>"));
+        assertEquals("x", r.sections.get(0).text);
+    }
+
+    @Test public void aBlankRunOfParagraphsCollapsesToOneBlankLine() throws Exception {
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", "<p:presentation><p:sldIdLst/></p:presentation>",
+                "ppt/slides/slide1.xml",
+                "<p:sld><a:p><a:r><a:t>top</a:t></a:r></a:p><a:p/><a:p/><a:p/><a:p>"
+                        + "<a:r><a:t>bottom</a:t></a:r></a:p></p:sld>"));
+        assertEquals("top\n\nbottom", r.sections.get(0).text);
+    }
+
+    @Test public void aSharedStringIsKeptUpToFiveThousandCharacters() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><si><r><t>" + bulk(5200) + "</t></r></si><si><t>short</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1' t='s'><v>0</v></c><c r='B1' t='s'><v>1</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertTrue("the long string is cut, the short one kept",
+                r.sections.get(0).text.endsWith("\tshort\n"));
+    }
+
+    @Test public void cellTypesAreRead() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><si><t>only</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1' t='str'><v>text</v></c>"
+                + "<c r='B1' t='b'><v>0</v></c>"
+                + "<c r='C1' t='s'><v>notanumber</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("text\tFALSE\n", r.sections.get(0).text);
+    }
+
+    @Test public void anExternalRelationshipIsNotFollowed() throws Exception {
+        String pres = "<p:presentation xmlns:r='r'><p:sldIdLst><p:sldId r:id='rId1'/></p:sldIdLst></p:presentation>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='https://example.invalid/s.xml'"
+                + " TargetMode='External'/></Relationships>";
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", pres, "ppt/_rels/presentation.xml.rels", rels,
+                "ppt/slides/slide1.xml", "<p:sld><a:p><a:r><a:t>local</a:t></a:r></a:p></p:sld>"));
+        assertEquals("the local slide is still found", 1, r.sections.size());
+        assertEquals("local", r.sections.get(0).text);
+    }
 }
