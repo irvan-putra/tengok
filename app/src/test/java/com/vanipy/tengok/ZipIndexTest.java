@@ -70,4 +70,103 @@ public class ZipIndexTest {
         for (int i=0; i<b.length-4; i++) if (b[i]==80 && b[i+1]==75 && b[i+2]==1 && b[i+3]==2) {b[i+8]|=1;break;}
         try { ZipIndex.open(b,0); fail("encryption should fail"); } catch(IOException expected) { }
     }
+
+    private static void p16(byte[] b, int p, int v) {
+        b[p] = (byte) (v & 255); b[p + 1] = (byte) ((v >> 8) & 255);
+    }
+    private static void p32(byte[] b, int p, long v) {
+        b[p] = (byte) (v & 255); b[p + 1] = (byte) ((v >> 8) & 255);
+        b[p + 2] = (byte) ((v >> 16) & 255); b[p + 3] = (byte) ((v >> 24) & 255);
+    }
+    private static int central(byte[] b) {
+        int eocd = b.length - 22;
+        return (int) ((b[eocd + 16] & 255L) | ((b[eocd + 17] & 255L) << 8)
+                | ((b[eocd + 18] & 255L) << 16) | ((b[eocd + 19] & 255L) << 24));
+    }
+    private static int localOf(byte[] b, int c) {
+        return (int) ((b[c + 42] & 255L) | ((b[c + 43] & 255L) << 8)
+                | ((b[c + 44] & 255L) << 16) | ((b[c + 45] & 255L) << 24));
+    }
+    private byte[] stored(String name, String body) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            ZipEntry e = new ZipEntry(name);
+            byte[] data = body.getBytes("UTF-8");
+            e.setMethod(ZipEntry.STORED);
+            e.setSize(data.length);
+            e.setCompressedSize(data.length);
+            CRC32 c = new CRC32();
+            c.update(data);
+            e.setCrc(c.getValue());
+            z.putNextEntry(e);
+            z.write(data);
+            z.closeEntry();
+        }
+        return out.toByteArray();
+    }
+
+    @Test public void aStoredEntryOpensWithoutInflating() throws Exception {
+        assertEquals("stored bytes", new String(ZipIndex.open(stored("plain.txt", "stored bytes"), 0), "UTF-8"));
+    }
+
+    @Test public void anIndexPastTheEndAndAFolderAreRefused() throws Exception {
+        byte[] b = zip("folder/", "file.txt");
+        try { ZipIndex.open(b, 9); fail("no such entry"); } catch (IOException expected) { }
+        try { ZipIndex.open(b, -1); fail("no such entry"); } catch (IOException expected) { }
+        try { ZipIndex.open(b, 0); fail("a folder has nothing to open"); } catch (IOException expected) { }
+    }
+
+    @Test public void anUnsupportedCompressionMethodIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b), l = localOf(b, c);
+        p16(b, c + 10, 12);
+        p16(b, l + 8, 12);
+        try { ZipIndex.open(b, 0); fail("bzip2 is not supported"); } catch (IOException expected) { }
+    }
+
+    @Test public void anEntryLargerThanTheOpenLimitIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b);
+        p32(b, c + 24, 17L * 1024 * 1024);
+        try { ZipIndex.open(b, 0); fail("too big to open"); } catch (IOException expected) { }
+    }
+
+    @Test public void localAndCentralHeadersMustAgree() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b), l = localOf(b, c);
+        p16(b, l + 8, 0);
+        try { ZipIndex.open(b, 0); fail("the two headers disagree"); } catch (IOException expected) { }
+    }
+
+    @Test public void entryDataMustFitInsideTheDirectory() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b);
+        p32(b, c + 20, 100);
+        try { ZipIndex.open(b, 0); fail("the data runs past the directory"); } catch (IOException expected) { }
+    }
+
+    @Test public void anEntryThatExpandsBeyondItsDeclaredSizeIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b);
+        p32(b, c + 24, 3);
+        try { ZipIndex.open(b, 0); fail("it claims three bytes and holds more"); } catch (IOException expected) { }
+    }
+
+    @Test public void corruptCompressedDataIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b), l = localOf(b, c);
+        int start = l + 30 + (b[l + 26] & 255) + (b[l + 27] & 255);
+        b[start] = (byte) 0xFF;
+        b[start + 1] = (byte) 0xFF;
+        try { ZipIndex.open(b, 0); fail("the stream is not deflate"); } catch (IOException expected) { }
+    }
+
+    @Test public void aTruncatedCompressedStreamIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b), l = localOf(b, c);
+        int packed = (int) ((b[c + 20] & 255L) | ((b[c + 21] & 255L) << 8)
+                | ((b[c + 22] & 255L) << 16) | ((b[c + 23] & 255L) << 24));
+        p32(b, c + 20, packed - 2);
+        try { ZipIndex.open(b, 0); fail("the stream stops early"); } catch (IOException expected) { }
+    }
 }
