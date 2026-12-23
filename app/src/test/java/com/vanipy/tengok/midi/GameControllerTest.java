@@ -996,8 +996,10 @@ public class GameControllerTest {
         c.start();
         settle(60);
         find(c.view(), Button.class, "wait for me: off").performClick();
-        find(c.view(), Button.class, "play").performClick();
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
         settle(400);                       // frozen, waiting for the player
+        assertEquals("the clock really is frozen on the note", "play", play.getText().toString());
         java.lang.reflect.Method skip = GameController.class.getDeclaredMethod("onSkipToNext");
         skip.setAccessible(true);
         skip.invoke(c);                    // the tap is already spoken for by the wait
@@ -1033,5 +1035,24 @@ public class GameControllerTest {
         settle(120);                       // ticks land with nothing to freeze
         assertNotNull("the round is still up", find(c.view(), TextView.class, " / "));
         c.release();
+    }
+
+    @Test public void waitModeOnATrackThatCouldNotBeWrittenHoldsNothing() {
+        // a directory where the backing file has to go: the write cannot happen,
+        // so the round has a lane and controls but no player behind them
+        java.io.File blocked = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        blocked.delete();
+        assertTrue("the path is taken by a directory", blocked.mkdirs());
+        try {
+            GameController c = game(song(0, 6, 0.5), 0, null);
+            c.start();
+            settle(60);
+            find(c.view(), Button.class, "wait for me: off").performClick();
+            settle(150);                   // ticks land with no player to freeze
+            assertNotNull("the round is still up", find(c.view(), TextView.class, " / "));
+            c.release();
+        } finally {
+            blocked.delete();
+        }
     }
 }
