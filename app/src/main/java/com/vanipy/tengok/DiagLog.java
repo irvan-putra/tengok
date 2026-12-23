@@ -112,6 +112,10 @@ public final class DiagLog {
             int cut = 0;
             while (cut < n && data[cut] != '\n') cut++;
             cut++;
+            // a window that is one long line (no break, or the only break at its
+            // very end) would leave nothing: keep the whole window instead of
+            // emptying the log
+            if (cut >= n) cut = 0;
             byte[] tail = new byte[n - cut];
             System.arraycopy(data, cut, tail, 0, tail.length);
             try (FileOutputStream out = new FileOutputStream(f)) {

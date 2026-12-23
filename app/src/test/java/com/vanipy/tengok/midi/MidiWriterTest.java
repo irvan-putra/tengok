@@ -178,4 +178,24 @@ public class MidiWriterTest {
         assertEquals(GameScoring.PENDING, s.strike(61, 500));
         assertEquals(0, s.judged());
     }
+
+    @Test
+    public void aSpeedOutsideWhatTheBackingTrackSupportsIsRefused() throws Exception {
+        MidiFile m = parse(EXPRESSIVE);
+        for (double speed : new double[]{0.0, 0.05, 4.01, 8.0}) {
+            try {
+                MidiWriter.write(m, new HashSet<Integer>(), speed);
+                org.junit.Assert.fail("speed " + speed + " was accepted");
+            } catch (IllegalArgumentException expected) {
+                assertEquals("speed out of range", expected.getMessage());
+            }
+        }
+    }
+
+    @Test
+    public void theSlowestAndFastestSpeedsTheGameUsesAreWritten() throws Exception {
+        MidiFile m = parse(EXPRESSIVE);
+        assertTrue(MidiWriter.write(m, new HashSet<Integer>(), 0.06).length > 0);
+        assertTrue(MidiWriter.write(m, new HashSet<Integer>(), 4.0).length > 0);
+    }
 }
