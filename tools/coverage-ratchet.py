@@ -390,6 +390,15 @@ def main():
         for e in stale:
             print(f"  {e['file']} {e.get('lines')} - {e.get('reason', '')}")
         return 1
+    # A fall is checked before the shortfall, because the shortfall is where this
+    # gate spends today: it returns first, so a file that drops while the suite is
+    # below 100% would never be named - a gate that only speaks at the finish line.
+    if fell:
+        print(f"coverage ratchet FAILED ({summary} now, against the record)")
+        for message in fell:
+            print("  " + message)
+        print("Nothing may drop and nothing may sit at zero. Raise it, do not lower the gate.")
+        return 1
     if short:
         print(f"coverage gate FAILED ({summary} now): not every measure is fully covered")
         for message in short:
