@@ -225,4 +225,22 @@ public class GameControllerTest {
                 find(c.view(), Button.class, "play"));
         c.release();
     }
+
+    @Test public void theRoundEndsItselfWhenTheTrackFinishes() {
+        java.io.File backing = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        // a very short track, so completion comes quickly
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(backing.getAbsolutePath()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(400, 0));
+        GameController c = game(song(0, 3, 0.15), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(900);
+        assertNotNull("the round reports itself done with a score",
+                find(c.view(), TextView.class, "done! perfect"));
+        assertEquals("and the control is back to play", "play", play.getText().toString());
+        c.release();
+    }
 }
