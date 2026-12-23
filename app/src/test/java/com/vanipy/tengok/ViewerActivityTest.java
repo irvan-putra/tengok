@@ -646,6 +646,66 @@ public class ViewerActivityTest {
                 org.robolectric.Shadows.shadowOf(dialog).getTitle().toString());
     }
 
+    /** A stream that serves every reader its own copy, then holds each read open
+     *  until released. A second view of the same file must not steal the first
+     *  one's place in the bytes. */
+    private static final class ForkedGatedStream extends java.io.InputStream {
+        private final byte[] data;
+        private final java.util.concurrent.CountDownLatch gate =
+                new java.util.concurrent.CountDownLatch(1);
+        private final java.util.Map<Thread, Integer> at =
+                new java.util.concurrent.ConcurrentHashMap<>();
+
+        ForkedGatedStream(byte[] data) {
+            this.data = data;
+        }
+
+        private int next() {
+            return at.getOrDefault(Thread.currentThread(), 0);
+        }
+
+        @Override public int read() throws java.io.IOException {
+            int p = next();
+            if (p < data.length) {
+                at.put(Thread.currentThread(), p + 1);
+                return data[p] & 0xFF;
+            }
+            await();
+            return -1;
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+            int p = next();
+            if (p >= data.length) {
+                await();
+                return -1;
+            }
+            int n = Math.min(len, data.length - p);
+            System.arraycopy(data, p, b, off, n);
+            at.put(Thread.currentThread(), p + n);
+            return n;
+        }
+
+        private volatile boolean refuse;
+
+        private void await() throws java.io.IOException {
+            try {
+                gate.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            if (refuse) throw new java.io.IOException("the provider broke mid-read");
+        }
+
+        void failAfterRelease() {
+            refuse = true;
+        }
+
+        void release() {
+            gate.countDown();
+        }
+    }
+
     /** A stream that serves its bytes, then holds the read open until released. */
     private static final class GatedStream extends java.io.InputStream {
         private final byte[] data;
@@ -827,7 +887,7 @@ public class ViewerActivityTest {
     }
 
     @Test public void aZipReadThatLandsAfterTheKindChangedSaysNothing() throws Exception {
-        GatedStream stream = new GatedStream(paddedZip("readme.txt", "inside"));
+        ForkedGatedStream stream = new ForkedGatedStream(paddedZip("readme.txt", "inside"));
         ActivityController<ViewerActivity> c = openStreamed("slow.zip", null, stream);
         settle();
         switchKind(c.get(), Sniffer.Kind.HEX);
@@ -839,7 +899,7 @@ public class ViewerActivityTest {
     }
 
     @Test public void aZipFailureThatLandsAfterTheKindChangedSaysNothing() throws Exception {
-        GatedStream stream = new GatedStream(paddedZip("readme.txt", "inside"));
+        ForkedGatedStream stream = new ForkedGatedStream(paddedZip("readme.txt", "inside"));
         ActivityController<ViewerActivity> c = openStreamed("slow.zip", null, stream);
         settle();
         switchKind(c.get(), Sniffer.Kind.HEX);
@@ -853,7 +913,7 @@ public class ViewerActivityTest {
 
     @Test public void anOfficeReadThatLandsAfterTheKindChangedSaysNothing() throws Exception {
         String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
-        GatedStream stream = new GatedStream(paddedZip("word/document.xml", doc));
+        ForkedGatedStream stream = new ForkedGatedStream(paddedZip("word/document.xml", doc));
         ActivityController<ViewerActivity> c = openStreamed("slow.docx",
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
         settle();
@@ -1245,5 +1305,68 @@ public class ViewerActivityTest {
         String shown = describe(screen(c.get()));
         assertNotNull("screen was: " + shown,
                 find(screen(c.get()), TextView.class, "couldn't read this file"));
+    }
+
+    @Test public void aZipEntryThatLandsAfterTheKindChangedSaysNothing() throws Exception {
+        byte[] whole = zipOf("readme.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        ActivityController<ViewerActivity> c = open(file("z.zip", whole), null, false, false);
+        settle();
+        assertTrue("the entry is offered", click(screen(c.get()), "Open: readme.txt"));
+        switchKind(c.get(), Sniffer.Kind.HEX);      // the tap and the switch land together
+        settle();
+        assertNotNull("the hex view is the one on screen", find(screen(c.get()), TextView.class, "hex view"));
+        assertNull("the entry did not open over it",
+                find(screen(c.get()), TextView.class, "inside"));
+    }
+
+    @Test public void aZipEntryFailureThatLandsAfterTheScreenClosedSaysNothing() throws Exception {
+        byte[] whole = zipOf("readme.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        int payload = 30 + "readme.txt".length();
+        whole[payload] ^= 0xFF;                      // the checksum no longer matches
+        ActivityController<ViewerActivity> c = open(file("bad2.zip", whole), null, false, false);
+        settle();
+        assertTrue("the entry is offered", click(screen(c.get()), "Open: readme.txt"));
+        c.pause().stop().destroy();                  // the failure lands on a closed screen
+        settle();
+        assertNull("no dialog on a closed screen",
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog());
+    }
+
+
+    @Test public void anOfficeReadThatLandsAfterTheScreenWasFinishedSaysNothing() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
+        ForkedGatedStream stream = new ForkedGatedStream(paddedZip("word/document.xml", doc));
+        ActivityController<ViewerActivity> c = openStreamed("slow2.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
+        settle();
+        c.get().finish();          // the screen is on its way out, not gone yet
+        stream.release();
+        settle();
+        assertNull("the late preview draws nothing on a screen that is leaving",
+                find(screen(c.get()), TextView.class, "Text preview, not the real layout"));
+    }
+
+    @Test public void aZipListThatLandsAfterTheScreenWasFinishedSaysNothing() throws Exception {
+        ForkedGatedStream stream = new ForkedGatedStream(paddedZip("readme.txt", "inside"));
+        ActivityController<ViewerActivity> c = openStreamed("slow3.zip", null, stream);
+        settle();
+        c.get().finish();
+        stream.release();
+        settle();
+        assertNull("the late listing draws nothing on a screen that is leaving",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
+    @Test public void aZipEntryFailureOnAScreenThatIsLeavingSaysNothing() throws Exception {
+        byte[] whole = zipOf("readme.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        int payload = 30 + "readme.txt".length();
+        whole[payload] ^= 0xFF;
+        ActivityController<ViewerActivity> c = open(file("bad3.zip", whole), null, false, false);
+        settle();
+        assertTrue("the entry is offered", click(screen(c.get()), "Open: readme.txt"));
+        c.get().finish();
+        settle();
+        assertNull("no dialog on a screen that is leaving",
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog());
     }
 }
