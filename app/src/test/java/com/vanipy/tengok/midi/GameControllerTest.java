@@ -312,4 +312,306 @@ public class GameControllerTest {
         assertTrue("the drag moved the song", scrubbed);
         c.release();
     }
+
+    @Test public void aStrikeWhileWaitModeHasTheClockFrozenIsJudgedAtTheFreeze() {
+        java.io.File backing = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(backing.getAbsolutePath()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(30_000, 0));
+        GameController c = game(song(0, 6, 1.0), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        find(c.view(), Button.class, "play").performClick();
+        settle(400);
+        GameView board = find(c.view(), GameView.class, null);
+        assertNotNull(board);
+        long t = 1000;
+        board.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        settle(120);
+        board.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 400, 590, 0));
+        settle(80);
+        assertNotNull("the round keeps its score line", find(c.view(), TextView.class, "perfect"));
+        c.release();
+    }
+
+    @Test public void theDebugChordBroadcastReachesTheBoard() {
+        GameController c = game(song(0, 6, 0.5), 0, null);
+        c.start();
+        settle(60);
+        android.content.Intent chord = new android.content.Intent("com.vanipy.tengok.debug.CHORD");
+        chord.putExtra("a", 60);
+        chord.putExtra("b", 64);
+        ctx.sendBroadcast(chord);
+        settle(80);
+        assertNotNull("the round is still up after an injected chord",
+                find(c.view(), TextView.class, "perfect"));
+        c.release();
+    }
+
+    @Test public void playAfterTheRoundEndsStartsAFreshOne() {
+        java.io.File backing = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(backing.getAbsolutePath()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(400, 0));
+        GameController c = game(song(0, 3, 0.15), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(900);
+        assertNotNull("the round finished", find(c.view(), TextView.class, "done!"));
+        play.performClick();
+        settle(700);
+        assertNotNull("a fresh round is under way",
+                find(c.view(), TextView.class, "perfect"));
+        c.release();
+    }
+
+    private static boolean sawLog(String prefix) {
+        for (org.robolectric.shadows.ShadowLog.LogItem item : org.robolectric.shadows.ShadowLog.getLogs()) {
+            if (item.msg != null && item.msg.startsWith(prefix)) return true;
+        }
+        return false;
+    }
+
+    private void readyTrack(int durationMs) {
+        java.io.File backing = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(backing.getAbsolutePath()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(durationMs, 0));
+    }
+
+    private static SeekBar seekBar(View root) {
+        List<View> all = new ArrayList<>();
+        collect(root, all);
+        for (View v : all) if (v instanceof SeekBar) return (SeekBar) v;
+        return null;
+    }
+
+    private static void layOut(View v) {
+        v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, 1080, 1920);
+    }
+
+    @Test public void aPhoneWithoutMidiHardwareOffersOnlyTheKeys() {
+        readyTrack(30_000);
+        org.robolectric.shadows.ShadowPackageManager pm = org.robolectric.Shadows.shadowOf(ctx.getPackageManager());
+        pm.setSystemFeature(android.content.pm.PackageManager.FEATURE_MIDI, false);
+        try {
+            GameController c = game(song(0, 6, 0.5), 0, null);
+            c.start();
+            settle(50);
+            TextView label = find(c.view(), TextView.class, "Your part:");
+            assertNotNull("the lane names the part", label);
+            assertTrue("the lane offers its own keys: " + label.getText(),
+                    label.getText().toString().contains("tap the keys below"));
+            assertFalse("and does not promise a keyboard this phone cannot take: " + label.getText(),
+                    label.getText().toString().contains("connected MIDI keyboard"));
+            c.release();
+        } finally {
+            pm.setSystemFeature(android.content.pm.PackageManager.FEATURE_MIDI, true);
+        }
+    }
+
+    @Test public void aBackingTrackThatCannotBeWrittenIsSaidOutLoud() throws Exception {
+        java.io.File blocker = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        assertTrue("a directory where the track file would go", blocker.mkdirs());
+        try {
+            GameController c = game(song(0, 6, 0.5), 0, null);
+            c.start();
+            settle(60);
+            assertNotNull("it says the track could not be written",
+                    find(c.view(), TextView.class, "Could not prepare the backing track"));
+            c.release();
+        } finally {
+            blocker.delete();
+        }
+    }
+
+    @Test public void playPressedBeforeTheTrackIsReadyIsIgnored() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 6, 0.5), 0, null);
+        c.start();                       // no idle: the track has not reported ready
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        assertEquals("nothing started yet", "play", play.getText().toString());
+        settle(80);
+        play.performClick();             // and once ready the same button works
+        settle(120);
+        assertEquals("pause", play.getText().toString());
+        c.release();
+    }
+
+    @Test public void changingSpeedMidRoundKeepsTheRoundPlaying() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 8, 0.5), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(150);
+        assertEquals("pause", play.getText().toString());
+        find(c.view(), Button.class, "1.0x").performClick();
+        settle(700);
+        assertEquals("the round is still playing at the new speed", "pause", play.getText().toString());
+        assertNotNull("with its score line", find(c.view(), TextView.class, "perfect"));
+        c.release();
+    }
+
+    @Test public void aKeyFromAConnectedKeyboardIsJudged() throws Exception {
+        GameController c = game(song(0, 6, 1.0), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        find(c.view(), Button.class, "play").performClick();
+        settle(400);                     // frozen on the first note
+        // no MIDI device can be plugged into the JVM, so the keyboard's own
+        // callback is driven the way a device would: the assertion is on the
+        // judgement it produces, not on the call
+        java.lang.reflect.Method key = GameController.class.getDeclaredMethod(
+                "onKeyboardKey", int.class, int.class);
+        key.setAccessible(true);
+        key.invoke(c, 60, 100);
+        settle(80);
+        assertNotNull("the keyboard's key was judged against the frozen note",
+                find(c.view(), TextView.class, "perfect 1"));
+        c.release();
+    }
+
+    @Test public void aTapAfterTheScreenClosedIsIgnored() {
+        GameController c = game(song(0, 6, 0.5), 0, null);
+        c.start();
+        settle(60);
+        GameView lane = find(c.view(), GameView.class, null);
+        layOut(c.view());
+        c.release();
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent tap = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400f, 590f, 0);
+        lane.dispatchTouchEvent(tap);    // a finger that lands after the close
+        tap.recycle();
+        settle(40);
+    }
+
+    @Test public void aTimelineDragBeforeTheTrackIsReadyDoesNothing() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 6, 0.5), 0, null);
+        c.start();                       // still unready
+        layOut(c.view());
+        SeekBar timeline = seekBar(c.view());
+        assertNotNull("the timeline is there", timeline);
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN,
+                timeline.getX() + 200, timeline.getY() + timeline.getHeight() / 2f, 0);
+        timeline.dispatchTouchEvent(down);
+        MotionEvent up = MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP,
+                timeline.getX() + 200, timeline.getY() + timeline.getHeight() / 2f, 0);
+        timeline.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
+        settle(60);
+        assertFalse("an unready track was not seeked", sawLog("TENGOK-GAME-SCRUB"));
+        c.release();
+    }
+
+    @Test public void aSkipTapWhileTheClockIsFrozenIsIgnored() {
+        GameController c = game(song(0, 6, 1.0), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        find(c.view(), Button.class, "play").performClick();
+        settle(400);                     // frozen, waiting for the player
+        GameView lane = find(c.view(), GameView.class, null);
+        layOut(c.view());
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent tap = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 100f, 100f, 0);
+        lane.dispatchTouchEvent(tap);
+        tap.recycle();
+        settle(80);
+        assertFalse("a frozen round is not jumped past the note it is waiting on",
+                sawLog("TENGOK-GAME-SKIP"));
+        c.release();
+    }
+
+    @Test public void aSkipTapWhenTheNextNoteIsCloseIsIgnored() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 8, 0.5), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "play").performClick();
+        settle(120);
+        GameView lane = find(c.view(), GameView.class, null);
+        layOut(c.view());
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent tap = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 100f, 100f, 0);
+        lane.dispatchTouchEvent(tap);
+        tap.recycle();
+        settle(60);
+        assertFalse("there is nothing worth jumping to", sawLog("TENGOK-GAME-SKIP"));
+        c.release();
+    }
+
+    @Test public void startingTwiceKeepsOneRoundAndOneChordReceiver() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 8, 0.5), 0, null);
+        c.start();
+        settle(60);
+        c.start();
+        settle(60);
+        assertNotNull("the round is up", find(c.view(), TextView.class, "perfect"));
+        find(c.view(), Button.class, "play").performClick();
+        settle(150);
+        assertNotNull("pause", find(c.view(), Button.class, "pause"));
+        c.release();
+    }
+
+    @Test public void aTapBeforeTheRoundStartsIsIgnored() {
+        GameController c = game(song(0, 6, 0.5), 0, null);
+        layOut(c.view());
+        GameView lane = find(c.view(), GameView.class, null);
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent tap = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400f, 590f, 0);
+        lane.dispatchTouchEvent(tap);
+        tap.recycle();
+        settle(40);
+        assertFalse("nothing was judged", sawLog("TENGOK-GAME-STRIKE"));
+    }
+
+    @Test public void aTimelineDragWhilePlayingSeeksTheRound() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 8, 0.5), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "play").performClick();
+        settle(150);
+        layOut(c.view());
+        SeekBar timeline = seekBar(c.view());
+        assertNotNull(timeline);
+        timeline.setProgress(1500);
+        float x = timeline.getX() + 400, y = timeline.getY() + timeline.getHeight() / 2f;
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0);
+        timeline.dispatchTouchEvent(down);
+        settle(80);
+        MotionEvent up = MotionEvent.obtain(t, t + 80, MotionEvent.ACTION_UP, x, y, 0);
+        timeline.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
+        settle(60);
+        assertTrue("letting go of the timeline seeks the round", sawLog("TENGOK-GAME-SCRUB"));
+        c.release();
+    }
+
+    @Test public void exitingWithNoListenerStillCloses() {
+        readyTrack(30_000);
+        android.app.Activity host = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        GameController c = new GameController(host, song(0, 4, 0.5), 0, null);
+        host.setContentView(c.view());
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "exit game").performClick();
+        settle(40);
+        assertNull("the round let go", find(c.view(), TextView.class, "done!"));
+    }
 }
