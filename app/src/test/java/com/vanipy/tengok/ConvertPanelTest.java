@@ -259,4 +259,170 @@ public class ConvertPanelTest {
         panel.cancelRunning();
         assertNotNull(panel);
     }
+
+    @Test public void anImageWithATooShortHeadIsNotCalledAGif() {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] head = "GI".getBytes(StandardCharsets.US_ASCII);
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("tiny.gif", head),
+                Sniffer.Kind.IMAGE, head);
+        View card = panel.build();
+        assertNull("two bytes are not a GIF signature",
+                find(card, TextView.class, "only the first frame is converted"));
+    }
+
+    @Test public void anAudioExportRunsAndCancellingClearsTheTemporaryFile() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        java.io.File clip = new java.io.File(host.getCacheDir(), "clip.m4a");
+        java.nio.file.Files.write(clip.toPath(), new byte[] {1, 2, 3, 4});
+        ConvertPanel panel = new ConvertPanel(host, new Source.FileSource(clip),
+                Sniffer.Kind.AUDIO, new byte[] {1, 2, 3, 4});
+        View card = panel.build();
+        Button button = find(card, Button.class, "Save as ");
+        assertNotNull("audio has a target", button);
+        button.performClick();
+        Uri dest = Uri.parse("content://test/documents/clip-out");
+        Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest,
+                new ByteArrayOutputStream());
+        panel.onDestination(ConvertPanel.REQ_CREATE, Activity.RESULT_OK, result(dest));
+        settle();
+        assertNotNull(statusOf(card));
+        java.io.File tmp = new java.io.File(host.getCacheDir(),
+                "convert-out." + Convert.targetsFor(Sniffer.Kind.AUDIO).get(0).ext);
+        panel.cancelRunning();
+        assertFalse("cancelling removes the temporary export", tmp.exists());
+    }
+
+    @Test public void aFinishedExportIsCopiedToThePickedFile() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] data = new byte[] {1, 2, 3, 4};
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("clip.m4a", data),
+                Sniffer.Kind.AUDIO, data);
+        View card = panel.build();
+        Convert.Target target = Convert.targetsFor(Sniffer.Kind.AUDIO).get(0);
+        java.io.File tmp = new java.io.File(host.getCacheDir(), "convert-out." + target.ext);
+        java.nio.file.Files.write(tmp.toPath(), "abc".getBytes(StandardCharsets.UTF_8));
+        Uri dest = Uri.parse("content://test/documents/clip-copy");
+        ByteArrayOutputStream written = new ByteArrayOutputStream();
+        Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest, written);
+        panel.copyTmpTo(tmp, target, dest);
+        settle();
+        assertEquals("abc", new String(written.toByteArray(), StandardCharsets.UTF_8));
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().startsWith("Saved "));
+    }
+
+    @Test public void anExportThatCannotBeCopiedSaysWhy() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] data = new byte[] {1, 2, 3, 4};
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("clip.m4a", data),
+                Sniffer.Kind.AUDIO, data);
+        View card = panel.build();
+        Convert.Target target = Convert.targetsFor(Sniffer.Kind.AUDIO).get(0);
+        java.io.File tmp = new java.io.File(host.getCacheDir(), "convert-out." + target.ext);
+        java.nio.file.Files.write(tmp.toPath(), "abc".getBytes(StandardCharsets.UTF_8));
+        Uri dest = Uri.parse("content://test/documents/clip-nowhere");
+        Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest,
+                new java.io.OutputStream() {
+                    @Override public void write(int b) throws IOException {
+                        throw new IOException("the picked file went away");
+                    }
+                });
+        panel.copyTmpTo(tmp, target, dest);
+        settle();
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().startsWith("Could not copy the result out:"));
+    }
+
+    @Test public void aHeadThatStartsLikeAGifButIsNotOneIsNotCalledAnimated() {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] head = "GIX89a".getBytes(StandardCharsets.US_ASCII);
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("odd.gif", head),
+                Sniffer.Kind.IMAGE, head);
+        View card = panel.build();
+        assertNull("GIX is not a GIF signature",
+                find(card, TextView.class, "only the first frame is converted"));
+    }
+
+    @Test public void aDestinationWithNothingPendingJustClearsTheStatus() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("photo.png", png(4, 4)),
+                Sniffer.Kind.IMAGE, png(4, 4));
+        View card = panel.build();
+        panel.onDestination(ConvertPanel.REQ_CREATE, Activity.RESULT_OK,
+                result(Uri.parse("content://x/y")));
+        settle();
+        assertEquals("", statusOf(card).getText().toString().trim());
+    }
+
+    @Test @Config(sdk = 29) public void onAnOlderPhoneWebpIsTheOldEncoder() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("photo.png", png(4, 4)),
+                Sniffer.Kind.IMAGE, png(4, 4));
+        View card = panel.build();
+        Convert.Target webp = null;
+        for (Convert.Target t : Convert.targetsFor(Sniffer.Kind.IMAGE)) {
+            if ("webp".equals(t.id)) webp = t;
+        }
+        assertNotNull(webp);
+        find(card, Button.class, "Save as " + webp.label).performClick();
+        Uri dest = Uri.parse("content://test/documents/photo-out.webp");
+        ByteArrayOutputStream written = new ByteArrayOutputStream();
+        Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest, written);
+        panel.onDestination(ConvertPanel.REQ_CREATE, Activity.RESULT_OK, result(dest));
+        settle();
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().startsWith("Saved "));
+    }
+
+    @Test public void anAudioSourceBehindAContentUriExportsToo() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        Uri in = Uri.parse("content://test/audio/clip");
+        Shadows.shadowOf(host.getContentResolver()).registerInputStream(in,
+                new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}));
+        ConvertPanel panel = new ConvertPanel(host, Source.forUri(host, in),
+                Sniffer.Kind.AUDIO, new byte[] {1, 2, 3});
+        View card = panel.build();
+        find(card, Button.class, "Save as ").performClick();
+        Uri dest = Uri.parse("content://test/documents/clip-uri-out");
+        Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest,
+                new ByteArrayOutputStream());
+        panel.onDestination(ConvertPanel.REQ_CREATE, Activity.RESULT_OK, result(dest));
+        settle();
+        assertNotNull(statusOf(card));
+        panel.cancelRunning();
+    }
+
+    @Test public void aDestinationThatWillNotOpenIsReported() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] data = "note".getBytes(StandardCharsets.UTF_8);
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("note.txt", data),
+                Sniffer.Kind.TEXT, data) {
+            @Override java.io.OutputStream openDestination(Uri dest) { return null; }
+        };
+        View card = panel.build();
+        find(card, Button.class, "Save as ").performClick();
+        Uri dest = Uri.parse("content://test/documents/no-stream");
+        panel.onDestination(ConvertPanel.REQ_CREATE, Activity.RESULT_OK, result(dest));
+        settle();
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().startsWith("Could not convert:"));
+    }
+
+    @Test public void aCopyIntoADestinationThatWillNotOpenSaysWhy() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] data = new byte[] {1, 2, 3};
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("clip.m4a", data),
+                Sniffer.Kind.AUDIO, data) {
+            @Override java.io.OutputStream openDestination(Uri dest) { return null; }
+        };
+        View card = panel.build();
+        Convert.Target target = Convert.targetsFor(Sniffer.Kind.AUDIO).get(0);
+        java.io.File tmp = new java.io.File(host.getCacheDir(), "convert-out." + target.ext);
+        java.nio.file.Files.write(tmp.toPath(), "abc".getBytes(StandardCharsets.UTF_8));
+        Uri dest = Uri.parse("content://test/documents/copy-no-stream");
+        panel.copyTmpTo(tmp, target, dest);
+        settle();
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().startsWith("Could not copy the result out:"));
+    }
 }

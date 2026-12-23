@@ -119,7 +119,7 @@ public class ConvertPanel {
 
     /** Images and text convert directly into the picked destination. */
     private void convertLocal(Convert.Target t, Uri dest) {
-        try (OutputStream out = host.getContentResolver().openOutputStream(dest)) {
+        try (OutputStream out = openDestination(dest)) {
             if (out == null) throw new IOException("the destination would not open");
             if (kind == Sniffer.Kind.IMAGE) {
                 writeImage(t, out);
@@ -179,7 +179,7 @@ public class ConvertPanel {
                 .addListener(new Transformer.Listener() {
                     @Override
                     public void onCompleted(Composition composition, ExportResult result) {
-                        copyTmpTo(t, dest);
+                        copyTmpTo(tmpOut, t, dest);
                     }
 
                     @Override
@@ -207,10 +207,11 @@ public class ConvertPanel {
         handler.postDelayed(this::pollProgress, 500);
     }
 
-    private void copyTmpTo(Convert.Target t, Uri dest) {
+    /** Copies a finished export out to the picked destination. */
+    void copyTmpTo(File tmp, Convert.Target t, Uri dest) {
         new Thread(() -> {
-            try (InputStream in = new FileInputStream(tmpOut);
-                 OutputStream out = host.getContentResolver().openOutputStream(dest)) {
+            try (InputStream in = new FileInputStream(tmp);
+                 OutputStream out = openDestination(dest)) {
                 if (out == null) throw new IOException("the destination would not open");
                 byte[] buf = new byte[64 * 1024];
                 int r;
@@ -240,6 +241,11 @@ public class ConvertPanel {
             tmpOut.delete();
             tmpOut = null;
         }
+    }
+
+    /** Opens the picked destination for writing; a test can stand in a stream or none. */
+    OutputStream openDestination(Uri dest) throws java.io.FileNotFoundException {
+        return host.getContentResolver().openOutputStream(dest);
     }
 
     private void say(String s) {
