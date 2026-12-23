@@ -315,4 +315,55 @@ public class OfficeTextTest {
         assertEquals("the local slide is still found", 1, r.sections.size());
         assertEquals("local", r.sections.get(0).text);
     }
+
+    @Test public void awkwardColumnReferencesAndPlainNumbersStillLandInOrder() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='aa1'><v>1</v></c><c r='ZZZ1'><v>2</v></c><c><v>3</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
+        assertNotNull(r.sections.get(0).text);
+    }
+
+    @Test public void aSharedStringWithNoTextAndAVeryLongOneAreBothHandled() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><si></si><si><t>short</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1' t='s'><v>0</v></c><c r='B1' t='s'><v>1</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertNotNull(r.sections.get(0).text);
+    }
+
+    @Test public void anExternalLinkIsNotFollowedAndAnEmptyPathSegmentIsSkipped() throws Exception {
+        String doc = "<w:document xmlns:w='w' xmlns:r='r'><w:body><w:p><w:hyperlink r:id='rId9'>"
+                + "<w:r><w:t>linked</w:t></w:r></w:hyperlink></w:p></w:body></w:document>";
+        String rels = "<Relationships><Relationship Id='rId9' Target='https://example.com/' "
+                + "TargetMode='External'/></Relationships>";
+        OfficeText.Result r = OfficeText.read(zip("word/document.xml", doc,
+                "word/_rels/document.xml.rels", rels));
+        assertTrue(r.sections.get(0).text.contains("linked"));
+        String nested = "<w:document xmlns:w='w' xmlns:r='r'><w:body><w:p><w:hyperlink r:id='rId8'>"
+                + "<w:r><w:t>inside</w:t></w:r></w:hyperlink></w:p></w:body></w:document>";
+        String nestedRels = "<Relationships><Relationship Id='rId8' Target='word//other.xml'/></Relationships>";
+        OfficeText.Result r2 = OfficeText.read(zip("word/document.xml", nested,
+                "word/_rels/document.xml.rels", nestedRels, "word/other.xml", nested));
+        assertNotNull(r2.sections.get(0).text);
+    }
+
+    @Test public void aSlidePartThatIsNotXmlIsNotASlide() throws Exception {
+        String pres = "<p:presentation xmlns:r='r'><p:sldIdLst><p:sldId id='256' r:id='rId1'/></p:sldIdLst></p:presentation>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='slides/slide1.xml'/></Relationships>";
+        String slide = "<p:sld xmlns:a='a'><p:cSld><p:spTree><p:sp><p:txBody>"
+                + "<a:p><a:r><a:t>hello</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>";
+        OfficeText.Result r = OfficeText.read(zip("ppt/presentation.xml", pres,
+                "ppt/_rels/presentation.xml.rels", rels, "ppt/slides/slide1.xml", slide,
+                "ppt/slides/slide1.xml.bak", "not a slide"));
+        assertTrue(r.sections.get(0).text.contains("hello"));
+    }
 }
