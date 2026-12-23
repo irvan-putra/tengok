@@ -311,6 +311,10 @@ public class GameControllerTest {
         java.lang.reflect.Method scrub = GameController.class.getDeclaredMethod("scrubTo", int.class);
         scrub.setAccessible(true);
         scrub.invoke(c, 100);
+        java.lang.reflect.Method strike = GameController.class.getDeclaredMethod(
+                "strike", int.class, int.class, long.class);
+        strike.setAccessible(true);
+        strike.invoke(c, 60, 100, 0L);
         settle(40);
         assertNotNull("the screen is still up and still says why",
                 find(c.view(), TextView.class, "SMPTE timing"));

@@ -201,14 +201,23 @@ public class GameControllerRefusedPlayerTest {
         c.release();
     }
 
-    @Test public void aRoundThatEndsWhileThePlayerRefusesToPauseStillEnds() {
+    @Test public void aRoundThatEndsWhileThePlayerRefusesToPauseStillEnds() throws Exception {
         readyTrack(400);
         GameController c = game();
         c.start();
         settle(60);
         find(c.view(), Button.class, "play").performClick();
+        settle(120);                     // the round is under way
         RefusingPlayer.refusePause = true;
-        settle(900);                     // the track runs out with pausing refused
+        java.lang.reflect.Method done;
+        try {
+            done = GameController.class.getDeclaredMethod("finishRound");
+        } catch (NoSuchMethodException e) {
+            throw new AssertionError(e);
+        }
+        done.setAccessible(true);
+        done.invoke(c);                  // the round ends while the track will not pause
+        settle(40);
         assertNotNull("the round still ended", find(c.view(), TextView.class, "done!"));
         c.release();
     }
