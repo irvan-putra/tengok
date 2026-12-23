@@ -468,6 +468,28 @@ public class GameControllerTest {
         c.release();
     }
 
+    @Test public void theButtonsDoNotRebuildARoundThatWasReleased() throws Exception {
+        readyTrack(400);
+        GameController c = game(song(0, 3, 0.15), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "play").performClick();
+        settle(900);                        // the round runs to its end
+        TextView score = find(c.view(), TextView.class, "done!");
+        assertNotNull("the round finished", score);
+        String before = score.getText().toString();
+        c.release();
+        // the buttons went with the screen, but pressing them must not build a
+        // new round on a closed one
+        for (String name : new String[] {"cycleSpeed", "togglePlay"}) {
+            java.lang.reflect.Method m = GameController.class.getDeclaredMethod(name);
+            m.setAccessible(true);
+            m.invoke(c);
+        }
+        settle(120);
+        assertEquals("the finished round was not rebuilt", before, score.getText().toString());
+    }
+
     @Test public void aSkipAfterTheRoundEndedIsIgnored() throws Exception {
         readyTrack(400);
         GameController c = game(song(0, 3, 0.15), 0, null);

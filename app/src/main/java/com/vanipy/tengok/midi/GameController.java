@@ -253,6 +253,7 @@ public final class GameController {
     }
 
     private void togglePlay() {
+        if (released) return;
         if (finished) {
             // a done round restarts deliberately from the top on play
             setupRound();
@@ -276,6 +277,7 @@ public final class GameController {
     }
 
     private void cycleSpeed() {
+        if (released) return;
         speed = speed >= 1.0 ? 0.75 : speed >= 0.75 ? 0.5 : 1.0;
         speedButton.setText(String.format(Locale.US, "%.2gx", speed));
         boolean wasPlaying = prepared && backing != null && backing.isPlaying();
