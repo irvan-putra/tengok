@@ -38,9 +38,11 @@ public class ViewerActivityTest {
     @org.robolectric.annotation.Implements(android.graphics.pdf.PdfRenderer.class)
     public static class FakeRenderer {
         static int pages = 1;
+        static boolean failOpen = false;
 
         @org.robolectric.annotation.Implementation
         protected void __constructor__(android.os.ParcelFileDescriptor fd) throws java.io.IOException {
+            if (failOpen) throw new java.io.IOException("the PDF engine could not open it");
         }
 
         @org.robolectric.annotation.Implementation
@@ -516,5 +518,131 @@ public class ViewerActivityTest {
         settle();
         assertTrue(click(screen(c.get()), "‹ tengok"));
         assertTrue(c.get().isFinishing());
+    }
+
+    private static byte[] zipOf(String name, byte[] data, boolean directory) throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            ZipEntry entry = new ZipEntry(name);
+            if (directory) {
+                entry.setMethod(ZipEntry.STORED);
+                entry.setSize(0);
+                entry.setCompressedSize(0);
+                entry.setCrc(0);
+            }
+            zip.putNextEntry(entry);
+            if (!directory) zip.write(data);
+            zip.closeEntry();
+        }
+        return bytes.toByteArray();
+    }
+
+    @Test public void anEmptyZipSaysSo() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.finish();
+        }
+        ActivityController<ViewerActivity> c = open(file("empty.zip", bytes.toByteArray()), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "This ZIP is empty"));
+    }
+
+    @Test public void aZipFolderIsShownAsAFolder() throws Exception {
+        ActivityController<ViewerActivity> c = open(
+                file("folders.zip", zipOf("docs/", new byte[0], true)), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "Folder"));
+    }
+
+    @Test public void aZipThatCannotBeListedSaysSo() throws Exception {
+        byte[] whole = zipOf("readme.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        byte[] cut = java.util.Arrays.copyOf(whole, whole.length - 20);
+        ActivityController<ViewerActivity> c = open(file("cut.zip", cut), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "couldn't list this ZIP"));
+    }
+
+    @Test public void aDocxWithoutItsDocumentSaysItCannotBeRead() throws Exception {
+        ActivityController<ViewerActivity> c = open(
+                file("broken.docx", zipOf("readme.txt", "hi".getBytes(StandardCharsets.UTF_8), false)),
+                null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "can't read this Office file"));
+    }
+
+    @Test public void aFolderIsNotAFile() throws Exception {
+        File dir = new File(ctx.getCacheDir(), "a-folder.txt");
+        assertTrue(dir.mkdirs());
+        ActivityController<ViewerActivity> c = open(dir, null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "couldn't open this file"));
+        assertTrue(dir.delete());
+    }
+
+    @Test public void aFixturePathIsIgnoredInAReleaseBuild() throws Exception {
+        boolean shipped = Flags.debug;
+        Flags.debug = false;
+        try {
+            Intent i = new Intent(ctx, ViewerActivity.class);
+            i.putExtra("fixture_path",
+                    file("x.txt", "hello".getBytes(StandardCharsets.UTF_8)).getAbsolutePath());
+            ActivityController<ViewerActivity> c =
+                    Robolectric.buildActivity(ViewerActivity.class, i).setup();
+            assertTrue("a release build has no fixture door", c.get().isFinishing());
+        } finally {
+            Flags.debug = shipped;
+        }
+    }
+
+    @Test public void aContentUriInAReleaseBuildIgnoresTheDebugSwitches() {
+        boolean shipped = Flags.debug;
+        Flags.debug = false;
+        try {
+            android.net.Uri uri = android.net.Uri.parse("content://simulated/broken");
+            Shadows.shadowOf(ctx.getContentResolver()).registerInputStream(uri,
+                    new java.io.InputStream() {
+                        @Override public int read() throws java.io.IOException {
+                            throw new java.io.IOException("the provider broke mid-read");
+                        }
+                    });
+            Intent i = new Intent(ctx, ViewerActivity.class);
+            i.setData(uri);
+            i.putExtra("fail_open_grant", true);
+            ActivityController<ViewerActivity> c =
+                    Robolectric.buildActivity(ViewerActivity.class, i).setup();
+            settle();
+            assertNotNull("the file itself was tried, not the debug switch",
+                    find(screen(c.get()), TextView.class, "couldn't open this file"));
+        } finally {
+            Flags.debug = shipped;
+        }
+    }
+
+    @Test public void aPdfTheEngineCannotOpenSaysSo() throws Exception {
+        byte[] pdf = ("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n")
+                .getBytes(StandardCharsets.US_ASCII);
+        FakeRenderer.failOpen = true;
+        try {
+            ActivityController<ViewerActivity> c = open(file("a.pdf", pdf), null, false, false);
+            settle();
+            assertNotNull(find(screen(c.get()), TextView.class, "can't show this PDF"));
+        } finally {
+            FakeRenderer.failOpen = false;
+        }
+    }
+
+    @Test public void aZipEntryThatCannotBeOpenedSaysSo() throws Exception {
+        byte[] whole = zipOf("readme.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        int payload = 30 + "readme.txt".length();   // after the local header and its name
+        whole[payload] ^= 0xFF;                      // the checksum no longer matches
+        ActivityController<ViewerActivity> c = open(file("bad.zip", whole), null, false, false);
+        settle();
+        assertTrue("the entry is offered", click(screen(c.get()), "Open: readme.txt"));
+        settle();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("it says the entry cannot be opened", dialog);
+        assertEquals("Cannot open ZIP entry",
+                org.robolectric.Shadows.shadowOf(dialog).getTitle().toString());
     }
 }

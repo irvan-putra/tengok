@@ -48,7 +48,7 @@ public class ViewerActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Uri uri = getIntent().getData();
-        String fixturePath = BuildConfig.DEBUG ? getIntent().getStringExtra("fixture_path") : null;
+        String fixturePath = Flags.debug ? getIntent().getStringExtra("fixture_path") : null;
         if (uri == null && fixturePath == null) {
             finish();
             return;
@@ -102,10 +102,10 @@ public class ViewerActivity extends Activity {
 
     private void render() {
         try {
-            if (BuildConfig.DEBUG && getIntent().getBooleanExtra("fail_open_grant", false)) {
+            if (Flags.debug && getIntent().getBooleanExtra("fail_open_grant", false)) {
                 throw new SecurityException("simulated lost grant");
             }
-            if (BuildConfig.DEBUG && getIntent().getBooleanExtra("fail_open_provider", false)) {
+            if (Flags.debug && getIntent().getBooleanExtra("fail_open_provider", false)) {
                 throw new FileNotFoundException("No content provider: content://simulated/gone");
             }
             head = source.head(8192);
@@ -448,7 +448,7 @@ public class ViewerActivity extends Activity {
         new Thread(() -> {
             String hash;
             try {
-                if (BuildConfig.DEBUG && getIntent().getBooleanExtra("fail_details_hash", false)) {
+                if (Flags.debug && getIntent().getBooleanExtra("fail_details_hash", false)) {
                     throw new SecurityException("simulated grant failure");
                 }
                 // Hash the bytes already loaded for viewing when we have them:
