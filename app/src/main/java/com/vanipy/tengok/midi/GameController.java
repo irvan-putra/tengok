@@ -73,7 +73,6 @@ public final class GameController {
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
-            if (released) return;
             tick();
             handler.postDelayed(this, 33);
         }
@@ -234,10 +233,8 @@ public final class GameController {
         if (com.vanipy.tengok.Flags.debug && chordReceiver == null) {
             chordReceiver = new android.content.BroadcastReceiver() {
                 @Override public void onReceive(Context c, android.content.Intent i) {
-                    if (gameView != null) {
-                        gameView.debugInjectChord(i.getIntExtra("a", -1),
-                                i.getIntExtra("b", -1));
-                    }
+                    gameView.debugInjectChord(i.getIntExtra("a", -1),
+                            i.getIntExtra("b", -1));
                 }
             };
             android.content.IntentFilter f =
@@ -260,7 +257,9 @@ public final class GameController {
             handler.postDelayed(this::togglePlay, 400);
             return;
         }
-        if (!prepared || backing == null) return;
+        // prepared is only true once the backing exists, so it is the state that
+        // decides whether the player can be asked for anything
+        if (!prepared) return;
         try {
             if (waiting) {
                 waiting = false;
@@ -280,7 +279,7 @@ public final class GameController {
         if (released) return;
         speed = speed >= 1.0 ? 0.75 : speed >= 0.75 ? 0.5 : 1.0;
         speedButton.setText(String.format(Locale.US, "%.2gx", speed));
-        boolean wasPlaying = prepared && backing != null && backing.isPlaying();
+        boolean wasPlaying = prepared && backing.isPlaying();
         setupRound();
         if (wasPlaying) handler.postDelayed(this::togglePlay, 400);
     }
@@ -349,7 +348,7 @@ public final class GameController {
 
     /** Moves the backing so the score clock reads songMs, and logs it. */
     private void seekSongMs(double songMs, String marker) {
-        if (backing == null || !prepared) return;
+        if (!prepared) return;
         int mediaMs = (int) Math.max(0, Math.round(songMs / speed));
         try {
             backing.seekTo(mediaMs);
@@ -386,7 +385,7 @@ public final class GameController {
     }
 
     private void tick() {
-        if (scoring == null) return;
+        if (released || scoring == null) return;
         double now = clockMs();
         if (!scrubbing) {
             timeline.setProgress((int) Math.min(now, timeline.getMax()));

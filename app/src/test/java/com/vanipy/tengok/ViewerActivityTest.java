@@ -1031,6 +1031,25 @@ public class ViewerActivityTest {
                 message.contains(longMessage.toString()));
     }
 
+    @Test public void withTheDebugSwitchOffTheHashIsComputedNormally() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("t.txt", "hello there".getBytes(StandardCharsets.UTF_8)), null, false, false);
+        settle();
+        boolean shipped = Flags.debug;
+        try {
+            Flags.debug = false;               // the shipped build's side of the switch
+            assertTrue("the details button is there", click(screen(c.get()), "Details"));
+            settle();
+            android.app.AlertDialog dialog =
+                    org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull("the dialog is up", dialog);
+            String message = String.valueOf(org.robolectric.Shadows.shadowOf(dialog).getMessage());
+            assertTrue("the hash is there: " + message, message.contains("SHA-256:\n"));
+        } finally {
+            Flags.debug = shipped;
+        }
+    }
+
     @Test public void aHashThatLandsAfterTheScreenClosedIsDropped() throws Exception {
         GatedStream stream = new GatedStream(padded(png(4, 4)));
         ActivityController<ViewerActivity> c = openStreamed("slow.png", "image/png", stream);

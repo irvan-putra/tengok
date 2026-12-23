@@ -438,12 +438,10 @@ public class ViewerActivity extends Activity {
             return;
         }
         TextView msg = dialog.findViewById(android.R.id.message);
-        if (msg != null) {
-            try {
-                msg.setTextIsSelectable(true);
-            } catch (RuntimeException e) {
-                Log.e(TAG, "TENGOK-DETAILS-ERR selectable: " + e.getClass().getSimpleName());
-            }
+        try {
+            msg.setTextIsSelectable(true);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "TENGOK-DETAILS-ERR selectable: " + e.getClass().getSimpleName());
         }
         new Thread(() -> {
             String hash;
