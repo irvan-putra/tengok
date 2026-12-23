@@ -102,7 +102,9 @@ public class VideoPanel {
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser && prepared && player != null) {
+                // prepared is only ever set by the player's own READY callback,
+                // so it already means the player exists
+                if (fromUser && prepared) {
                     try {
                         player.seekTo(progress);
                         updateClock(progress);
@@ -130,9 +132,10 @@ public class VideoPanel {
 
     /** Letterbox the surface inside the stage, honoring the pixel aspect. */
     private void fitStage() {
-        if (surface == null || videoWidth <= 0 || videoHeight <= 0) return;
+        // build() makes the surface and never lets it go, and the frame size is
+        // clamped to at least one pixel when it arrives, so the only size that
+        // can still be nothing is the stage's own
         View parent = (View) surface.getParent();
-        if (parent == null) return;
         int pw = parent.getWidth();
         int ph = parent.getHeight();
         if (pw <= 0 || ph <= 0) return;
@@ -199,7 +202,7 @@ public class VideoPanel {
     }
 
     private boolean hasAudio() {
-        if (player == null) return true;
+        // only ever asked from the player's READY callback
         Tracks tracks = player.getCurrentTracks();
         for (Tracks.Group g : tracks.getGroups()) {
             if (g.getType() == C.TRACK_TYPE_AUDIO && g.length > 0) return true;
@@ -210,18 +213,19 @@ public class VideoPanel {
     private String currentTracksLabel() {
         boolean video = false;
         boolean audio = false;
-        if (player != null) {
-            for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
-                if (g.length == 0) continue;
-                if (g.getType() == C.TRACK_TYPE_VIDEO) video = true;
-                if (g.getType() == C.TRACK_TYPE_AUDIO) audio = true;
-            }
+        // only ever asked from the player's READY callback
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.length == 0) continue;
+            if (g.getType() == C.TRACK_TYPE_VIDEO) video = true;
+            if (g.getType() == C.TRACK_TYPE_AUDIO) audio = true;
         }
         return (video ? "v" : "") + (audio ? "a" : "");
     }
 
     private void toggle() {
-        if (!prepared || player == null) return;
+        // prepared implies the player exists: the READY callback is the only
+        // thing that sets it, and it comes from the player itself
+        if (!prepared) return;
         try {
             if (player.isPlaying()) {
                 player.pause();

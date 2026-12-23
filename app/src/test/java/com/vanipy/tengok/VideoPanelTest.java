@@ -396,4 +396,129 @@ public class VideoPanelTest {
         assertEquals("Play", play.getText().toString());
         panel.release();
     }
+
+    /** Runs the panel's own clock tick once, the way the handler would. */
+    private static void tick(VideoPanel panel) throws Exception {
+        java.lang.reflect.Field f = VideoPanel.class.getDeclaredField("ticker");
+        f.setAccessible(true);
+        ((Runnable) f.get(panel)).run();
+    }
+
+    @Test public void aPanelWithNoPlayerAtAllIsStillSafe() throws Exception {
+        FakeBuilder.player = null;                 // the player could not be built
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        assertNotNull("the screen still says what happened",
+                find(root, TextView.class, "could not play this video"));
+        tick(panel);                               // nothing to tick
+        SeekBar seek = find(root, SeekBar.class, null);
+        org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener()
+                .onProgressChanged(seek, 100, true);
+        find(root, Button.class, "Play").performClick();
+        panel.release();
+    }
+
+    @Test public void theTickerWaitsForPlayAndStopsAfterRelease() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        tick(panel);                               // ready, but not playing yet
+        assertNotNull(find(root, TextView.class, "0:00"));
+        panel.release();
+        tick(panel);                               // and after the panel let go
+    }
+
+    @Test public void aPlayerThatThrowsFromTheTickerIsSurvived() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        player.throwOn = "isPlaying";
+        tick(panel);
+        assertNotNull("the screen is still up", find(root, TextView.class, "0:00"));
+        panel.release();
+    }
+
+    @Test public void aDragBeforeThePlayerIsReadyDoesNotSeek() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        SeekBar seek = find(root, SeekBar.class, null);
+        org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener()
+                .onProgressChanged(seek, 2500, true);   // dragged before READY
+        assertTrue("nothing was asked of the player", player.seeks.isEmpty());
+        panel.release();
+    }
+
+    @Test public void aFrameOfNoSizeLeavesTheSurfaceAlone() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        player.size(0, 0, 1f);
+        assertNotNull("the screen is still up", root);
+        panel.release();
+    }
+
+    @Test public void aLengthOfZeroIsTreatedAsOneMillisecond() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        player.duration = 0;
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        SeekBar seek = find(root, SeekBar.class, null);
+        assertEquals("a bar of one step, not an empty one", 1, seek.getMax());
+        panel.release();
+    }
+
+    @Test public void anAudioTrackWithNothingInItCountsAsSilent() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        trackGroup(androidx.media3.common.C.TRACK_TYPE_AUDIO, 0);
+        player.state(Player.STATE_READY);
+        assertNotNull("an empty audio group is not sound",
+                find(root, TextView.class, "silent file"));
+        panel.release();
+    }
+
+    @Test public void aLayoutPassWithNoRoomLeavesTheSurfaceAlone() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        player.size(640, 360, 1f);
+        root.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 0, 0);        // no room at all
+        View stage = ((ViewGroup) root).getChildAt(0);
+        stage.layout(0, 0, 100, 100);
+        stage.layout(0, 0, 0, 0);       // and the stage itself is empty
+        assertNotNull("the screen is still up", root);
+        panel.release();
+    }
+
+    @Test public void aFinishedFilePutsTheButtonBackToPlay() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        Button play = find(root, Button.class, "Play");
+        play.performClick();
+        assertEquals("Pause", play.getText().toString());
+        player.state(Player.STATE_ENDED);
+        assertEquals("the file ended, so the button offers play again",
+                "Play", play.getText().toString());
+        panel.release();
+    }
+
+    @Test public void aStateThatIsNeitherReadyNorEndedChangesNothing() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_BUFFERING);      // still fetching
+        assertNotNull(find(root, TextView.class, "0:00"));
+        panel.release();
+    }
 }
