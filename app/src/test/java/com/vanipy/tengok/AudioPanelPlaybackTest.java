@@ -110,4 +110,44 @@ public class AudioPanelPlaybackTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper(1200, java.util.concurrent.TimeUnit.MILLISECONDS);
         assertNotNull("a released player does not crash the ticker", view);
     }
+
+    @Test public void aFileOnDiskIsPlayedFromItsPath() throws Exception {
+        java.io.File f = new java.io.File(ctx.getCacheDir(), "clip.mp3");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+            out.write(new byte[] {'I', 'D', '3', 3, 0, 0, 0, 0, 0, 0});
+        }
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(f.getAbsolutePath()),
+                new ShadowMediaPlayer.MediaInfo(4000, 0));
+        AudioPanel panel = new AudioPanel();
+        View view = panel.build(ctx, new com.vanipy.tengok.Source.FileSource(f));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        assertTrue("a file path can be prepared", play.isEnabled());
+        assertNotNull(find(view, TextView.class, "0:00 / 0:04"));
+        panel.release();
+    }
+
+    @Test public void aPlayerThatFailsSaysThePhoneCannotPlayIt() {
+        Uri uri = Uri.parse("content://media/audio/99");
+        AudioPanel panel = new AudioPanel();
+        View view = panel.build(ctx, playableUri(uri));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        assertFalse(play.isEnabled());
+        panel.release();
+    }
+
+    @Test public void aSourceWithNothingToPlayIsReportedOnTheScreen() {
+        AudioPanel panel = new AudioPanel();
+        View view = panel.build(ctx, new com.vanipy.tengok.Source() {
+            @Override public java.io.InputStream open() {
+                return new java.io.ByteArrayInputStream(new byte[4]);
+            }
+        });
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertNotNull(find(view, TextView.class, "this device could not play this audio"));
+        panel.release();
+    }
 }

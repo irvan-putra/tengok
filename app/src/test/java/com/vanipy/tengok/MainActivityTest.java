@@ -221,6 +221,23 @@ public class MainActivityTest {
         assertNull("the home screen is not shown", find(screen(c.get()), TextView.class, "Open a file"));
     }
 
+    @Test public void theDebugCrashSwitchCrashesOnPurpose() {
+        Intent i = new Intent(ctx, MainActivity.class);
+        i.putExtra("debug_crash_test", true);
+        try {
+            Robolectric.buildActivity(MainActivity.class, i).setup();
+            fail("the debug crash switch did nothing");
+        } catch (IllegalStateException e) {
+            assertEquals("tengok debug crash test", e.getMessage());
+        }
+    }
+
+    @Test public void backFromTheHomeScreenLeavesTheApp() {
+        ActivityController<MainActivity> c = home();
+        c.get().onBackPressed();
+        assertTrue(c.get().isFinishing());
+    }
+
     @Test public void aPlainLaunchWithNoActionShowsTheHomeScreen() {
         Intent plain = new Intent(ctx, MainActivity.class);
         plain.setAction(Intent.ACTION_MAIN);
