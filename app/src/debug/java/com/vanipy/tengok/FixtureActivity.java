@@ -165,8 +165,10 @@ public class FixtureActivity extends Activity {
         for (long[] e : ev) {
             long delta = e[0] - clock;
             clock = e[0];
+            // e[1] is only ever 1 (note on) or 0 (note off): a second test here
+            // would have one side no file can reach, so the choice is two-way.
             if (e[1] == 1) event(track, delta, 0x90, (int) e[2], 96);
-            else if (e[1] == 0) event(track, delta, 0x80, (int) e[2], 0);
+            else event(track, delta, 0x80, (int) e[2], 0);
         }
         metaEnd(track, 0);
         return smf(0, 480, new byte[][]{track.toByteArray()});

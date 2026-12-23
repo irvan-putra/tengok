@@ -38,8 +38,10 @@ own source file: a Compose or Kotlin stdlib inline function compiled into one of
 up in the report as LazyDsl.kt or _Collections.kt, inside one of our packages, and no file of that
 name exists in this repository. Those bodies are not this repository's code and no test here can
 reach them, so they are not counted. This is not an exclusion of anything we wrote: every source
-file under app/src/main/java is counted, all of it, with nothing left out, and a file the repo adds
-is counted from its first run. The skipped names are printed on every run, so the scope is visible
+file under app/src/main/java and app/src/debug/java is counted, all of it, with nothing left out,
+and a file the repo adds is counted from its first run. The debug source set is in scope because it
+ships in the debug APK and writes real files; a screen that is only reachable in a debug build is
+still code this repository wrote and still runs on a JVM. The skipped names are printed on every run, so the scope is visible
 rather than assumed.
 
 The check also fails when the report is ABOVE the record. A ratchet that only refuses to go down
@@ -80,10 +82,10 @@ MEASURES = (
 )
 
 
-SOURCE_ROOTS = ("app/src/main/java",)
+SOURCE_ROOTS = ("app/src/main/java", "app/src/debug/java")
 
-# No file here is named as device-only: every source file under app/src/main/java runs on a JVM under
-# Robolectric. A file that cannot run on a JVM is a file whose logic needs a seam, not an entry in
+# No file here is named as device-only: every source file under app/src/main/java and
+# app/src/debug/java runs on a JVM under Robolectric. A file that cannot run on a JVM is a file whose logic needs a seam, not an entry in
 # this list.
 NATIVE_ONLY = ()
 

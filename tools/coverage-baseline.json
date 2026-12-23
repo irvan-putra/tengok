@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 24999,
-  "branches": 2032,
-  "functions": 509,
-  "lines": 4001
+  "instructions": 26848,
+  "branches": 2088,
+  "functions": 545,
+  "lines": 4306
  },
  "files": {
   "instructions": {
@@ -13,6 +13,8 @@
    "com/vanipy/tengok/CrashLog.java": 228,
    "com/vanipy/tengok/DiagLog.java": 203,
    "com/vanipy/tengok/ExplorerActivity.java": 851,
+   "com/vanipy/tengok/FixtureActivity.java": 1772,
+   "com/vanipy/tengok/FixtureProvider.java": 77,
    "com/vanipy/tengok/HexPanel.java": 462,
    "com/vanipy/tengok/ImagePanel.java": 522,
    "com/vanipy/tengok/MainActivity.java": 1009,
@@ -52,6 +54,8 @@
    "com/vanipy/tengok/CrashLog.java": 30,
    "com/vanipy/tengok/DiagLog.java": 14,
    "com/vanipy/tengok/ExplorerActivity.java": 56,
+   "com/vanipy/tengok/FixtureActivity.java": 42,
+   "com/vanipy/tengok/FixtureProvider.java": 14,
    "com/vanipy/tengok/HexPanel.java": 38,
    "com/vanipy/tengok/ImagePanel.java": 37,
    "com/vanipy/tengok/MainActivity.java": 47,
@@ -90,6 +94,8 @@
    "com/vanipy/tengok/CrashLog.java": 8,
    "com/vanipy/tengok/DiagLog.java": 11,
    "com/vanipy/tengok/ExplorerActivity.java": 16,
+   "com/vanipy/tengok/FixtureActivity.java": 28,
+   "com/vanipy/tengok/FixtureProvider.java": 8,
    "com/vanipy/tengok/HexPanel.java": 6,
    "com/vanipy/tengok/ImagePanel.java": 14,
    "com/vanipy/tengok/MainActivity.java": 20,
@@ -129,6 +135,8 @@
    "com/vanipy/tengok/CrashLog.java": 45,
    "com/vanipy/tengok/DiagLog.java": 46,
    "com/vanipy/tengok/ExplorerActivity.java": 169,
+   "com/vanipy/tengok/FixtureActivity.java": 285,
+   "com/vanipy/tengok/FixtureProvider.java": 20,
    "com/vanipy/tengok/HexPanel.java": 81,
    "com/vanipy/tengok/ImagePanel.java": 99,
    "com/vanipy/tengok/MainActivity.java": 225,
