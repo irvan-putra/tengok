@@ -41,3 +41,14 @@ jobs:
         run: |
           ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
           python3 tools/coverage-ratchet.py
+      # The report goes up whether the gate passed or not: the numbers a
+      # runner measures have differed from a local run by a branch, and
+      # without the file there is nothing to compare.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: jacoco-report
+          path: |
+            app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
+            tools/coverage-baseline.json
+          retention-days: 7
