@@ -804,6 +804,49 @@ public class ViewerActivityTest {
         assertNotNull("the entry opened", find(screen(c.get()), TextView.class, "inside"));
     }
 
+    @Test public void aHashThatLandsAfterTheScreenClosedIsDropped() throws Exception {
+        GatedStream stream = new GatedStream(padded(png(4, 4)));
+        ActivityController<ViewerActivity> c = openStreamed("slow.png", "image/png", stream);
+        settle();
+        assertTrue("the details button is there", click(screen(c.get()), "Details"));
+        c.pause().stop().destroy();
+        stream.release();
+        settle();
+        assertTrue(c.get().isDestroyed());
+    }
+
+    @Test public void aHashThatLandsAfterTheDialogWentKeepsWhatItHad() throws Exception {
+        GatedStream stream = new GatedStream(padded(png(4, 4)));
+        ActivityController<ViewerActivity> c = openStreamed("slow.png", "image/png", stream);
+        settle();
+        assertTrue("the details button is there", click(screen(c.get()), "Details"));
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the dialog is up", dialog);
+        dialog.dismiss();
+        stream.release();
+        settle();
+        String message = String.valueOf(org.robolectric.Shadows.shadowOf(dialog).getMessage());
+        assertTrue("it never took the hash: " + message, message.contains("computing"));
+    }
+
+    @Test public void anEntryInsideAZipHasNoDeclaredType() throws Exception {
+        byte[] inner = zipOf("note.txt", "inside".getBytes(StandardCharsets.UTF_8), false);
+        ActivityController<ViewerActivity> c =
+                open(file("outer.zip", zipOf("inner.zip", inner, false)), null, false, false);
+        settle();
+        assertTrue("the nested archive is offered", click(screen(c.get()), "Open: inner.zip"));
+        settle();
+        assertTrue("the details button is there", click(screen(c.get()), "Details"));
+        settle();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the dialog is up", dialog);
+        String message = String.valueOf(org.robolectric.Shadows.shadowOf(dialog).getMessage());
+        assertTrue("an entry has no declared type: " + message,
+                message.contains("Declared type: none"));
+    }
+
     @Test public void anOfficePreviewOpensItsZipAndItsRawBytes() throws Exception {
         ActivityController<ViewerActivity> c =
                 open(file("a.docx", docx()), null, false, false);
@@ -872,6 +915,14 @@ public class ViewerActivityTest {
             }
             throw new java.io.IOException("the provider broke mid-read");
         }
+    }
+
+    /** The same bytes, long enough that the 8 KB head read finishes and the body read is the slow one. */
+    private static byte[] padded(byte[] bytes) {
+        byte[] out = new byte[9000];
+        System.arraycopy(bytes, 0, out, 0, bytes.length);
+        for (int i = bytes.length; i < out.length; i++) out[i] = (byte) (i % 7);
+        return out;
     }
 
     /** Bytes that start with a signature and are long enough for the head read. */
