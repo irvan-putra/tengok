@@ -422,6 +422,7 @@ public class VideoPanelTest {
         FakePlayer player = FakePlayer.install();
         VideoPanel panel = new VideoPanel();
         View root = panel.build(ctx, clip());
+        tick(panel);                               // nothing is ready yet
         player.state(Player.STATE_READY);
         tick(panel);                               // ready, but not playing yet
         assertNotNull(find(root, TextView.class, "0:00"));
@@ -519,6 +520,18 @@ public class VideoPanelTest {
         View root = panel.build(ctx, clip());
         player.state(Player.STATE_BUFFERING);      // still fetching
         assertNotNull(find(root, TextView.class, "0:00"));
+        panel.release();
+    }
+
+
+    @Test public void aVideoTrackIsNotAnAudioTrack() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        trackGroup(androidx.media3.common.C.TRACK_TYPE_VIDEO, 1);
+        player.state(Player.STATE_READY);
+        assertNotNull("a file with only a picture is silent",
+                find(root, TextView.class, "silent file"));
         panel.release();
     }
 }
