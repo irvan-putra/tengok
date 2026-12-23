@@ -54,6 +54,7 @@ public class MidiKeyboardTest {
         static MidiOutputPort port;
         static boolean noPort;
         static boolean closed;
+        static boolean throwOnClose;
 
         @Implementation
         protected MidiOutputPort openOutputPort(int id) {
@@ -63,6 +64,7 @@ public class MidiKeyboardTest {
 
         @Implementation
         protected void close() {
+            if (throwOnClose) throw new RuntimeException("the port went away");
             closed = true;
         }
     }
@@ -85,6 +87,7 @@ public class MidiKeyboardTest {
 
         static MidiReceiver connected;
         static boolean closed;
+        static boolean throwOnClose;
 
         @Implementation
         protected void connect(MidiReceiver receiver) {
@@ -93,6 +96,7 @@ public class MidiKeyboardTest {
 
         @Implementation
         protected void close() {
+            if (throwOnClose) throw new RuntimeException("the device went away");
             closed = true;
         }
     }
@@ -199,5 +203,23 @@ public class MidiKeyboardTest {
         keyboard.receiver().onSend(bytes, 0, bytes.length, 0);
         org.robolectric.shadows.ShadowLooper.idleMainLooper();
         assertEquals("60@100", heard.get(0));
+    }
+
+
+    @Test public void closingSurvivesAPortAndADeviceThatThrow() {
+        FakeMidi.devices = new MidiDeviceInfo[] {info(1)};
+        FakeMidi.refuse = false;
+        FakeMidi.next = Shadow.newInstanceOf(MidiDevice.class);
+        FakeDevice.noPort = false;
+        FakeDevice.port = Shadow.newInstanceOf(MidiOutputPort.class);
+        FakePort.connected = null;
+        MidiKeyboard keyboard = keyboard((pitch, velocity) -> { });
+        keyboard.open();
+        FakePort.throwOnClose = true;
+        FakeDevice.throwOnClose = true;
+        keyboard.close();
+        FakePort.throwOnClose = false;
+        FakeDevice.throwOnClose = false;
+        assertNotNull(keyboard);
     }
 }
