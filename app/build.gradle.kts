@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    jacoco
 }
 
 val appVersionName = "0.8.1"
@@ -52,6 +53,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all {
+                // Robolectric defines the app's classes in its own sandbox classloader, which reports
+                // no source location; without this every class a Robolectric test exercises is
+                // measured as if it never ran.
+                it.extensions.configure<JacocoTaskExtension>("jacoco") {
+                    isIncludeNoLocationClasses = true
+                    excludes = listOf("jdk.internal.*")
+                }
+            }
         }
     }
 }
@@ -67,4 +77,34 @@ dependencies {
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-common:$media3")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1") // test-only, not in the APK
+}
+
+jacoco {
+    toolVersion = "0.8.12"
+}
+
+val appClasses = files(
+    fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+        include("com/vanipy/tengok/**")
+        exclude("**/R.class", "**/R$*.class", "**/BuildConfig.class")
+    },
+    fileTree(layout.buildDirectory.dir("intermediates/javac/debug/classes")) {
+        include("com/vanipy/tengok/**")
+        exclude("**/R.class", "**/R$*.class", "**/BuildConfig.class")
+    }
+)
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(appClasses)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(fileTree(layout.buildDirectory) {
+        include("outputs/unit_test_code_coverage/debugUnitTest/**/*.exec", "jacoco/testDebugUnitTest.exec", "jacoco-parts/*.exec")
+    })
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(true)
+    }
 }
