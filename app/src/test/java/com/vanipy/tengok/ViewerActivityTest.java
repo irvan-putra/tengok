@@ -804,6 +804,89 @@ public class ViewerActivityTest {
         assertNotNull("the entry opened", find(screen(c.get()), TextView.class, "inside"));
     }
 
+    /** A zip whose one entry carries the encryption flag, so the listing says so. */
+    private static byte[] encryptedZip(String name) throws Exception {
+        byte[] plain = zipOf(name, "secret".getBytes(StandardCharsets.UTF_8), false);
+        // the general-purpose bit flag sits at 6 in the local header and at 8 in
+        // the central record; setting bit 0 marks the entry encrypted
+        plain[6] = 1;
+        for (int i = 0; i + 4 < plain.length; i++) {
+            if (plain[i] == 'P' && plain[i + 1] == 'K' && plain[i + 2] == 1 && plain[i + 3] == 2) {
+                plain[i + 8] = 1;
+                break;
+            }
+        }
+        return plain;
+    }
+
+    @Test public void anEncryptedEntryIsMarkedInTheListing() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("locked.zip", encryptedZip("secret.txt")), null, false, false);
+        settle();
+        assertNotNull("the listing says the entry is encrypted",
+                find(screen(c.get()), TextView.class, "encrypted"));
+    }
+
+    /** A stream that dies part way through with the given failure. */
+    private static final class DiesWith extends java.io.InputStream {
+        private final byte[] data;
+        private final RuntimeException failure;
+        private int pos;
+
+        DiesWith(byte[] data, RuntimeException failure) {
+            this.data = data;
+            this.failure = failure;
+        }
+
+        @Override public int read() throws java.io.IOException {
+            if (pos < data.length) return data[pos++] & 0xFF;
+            throw failure;
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+            if (pos < data.length) {
+                int n = Math.min(len, data.length - pos);
+                System.arraycopy(data, pos, b, off, n);
+                pos += n;
+                return n;
+            }
+            throw failure;
+        }
+    }
+
+    @Test public void aHashFailureWithNoMessageIsStillSaid() throws Exception {
+        java.io.InputStream stream = new DiesWith(padded(png(4, 4)), new NullPointerException());
+        ActivityController<ViewerActivity> c = openStreamed("broken.png", "image/png", stream);
+        settle();
+        assertTrue("the details button is there", click(screen(c.get()), "Details"));
+        settle();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the dialog is up", dialog);
+        String message = String.valueOf(org.robolectric.Shadows.shadowOf(dialog).getMessage());
+        assertTrue("it says the hash could not be computed: " + message,
+                message.contains("couldn't compute (NullPointerException)"));
+    }
+
+    @Test public void aHashFailureWithALongMessageIsShortened() throws Exception {
+        StringBuilder longMessage = new StringBuilder();
+        for (int i = 0; i < 40; i++) longMessage.append("the provider said no. ");
+        java.io.InputStream stream = new DiesWith(padded(png(4, 4)),
+                new IllegalStateException(longMessage.toString()));
+        ActivityController<ViewerActivity> c = openStreamed("broken.png", "image/png", stream);
+        settle();
+        assertTrue("the details button is there", click(screen(c.get()), "Details"));
+        settle();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the dialog is up", dialog);
+        String message = String.valueOf(org.robolectric.Shadows.shadowOf(dialog).getMessage());
+        assertTrue("the detail is cut short: " + message,
+                message.contains("couldn't compute (IllegalStateException: the provider said no."));
+        assertFalse("and not left at its full length: " + message,
+                message.contains(longMessage.toString()));
+    }
+
     @Test public void aHashThatLandsAfterTheScreenClosedIsDropped() throws Exception {
         GatedStream stream = new GatedStream(padded(png(4, 4)));
         ActivityController<ViewerActivity> c = openStreamed("slow.png", "image/png", stream);
