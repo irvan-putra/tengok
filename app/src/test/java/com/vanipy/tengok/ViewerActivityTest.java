@@ -819,6 +819,16 @@ public class ViewerActivityTest {
         return plain;
     }
 
+    @Test public void aVideoInsideAZipOpensAsBytes() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("outer.zip", zipOf("clip.mp4", mp4("isom"), false)), null, false, false);
+        settle();
+        assertTrue("the entry is offered", click(screen(c.get()), "Open: clip.mp4"));
+        settle();
+        assertNotNull("a video inside an archive is shown as bytes, not played",
+                find(screen(c.get()), TextView.class, "hex view"));
+    }
+
     @Test public void anOfficeFileInsideAZipHasNoZipAction() throws Exception {
         ActivityController<ViewerActivity> c =
                 open(file("outer.zip", zipOf("report.docx", docx(), false)), null, false, false);
