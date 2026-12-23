@@ -760,6 +760,16 @@ public class ViewerActivityTest {
                 find(screen(c.get()), TextView.class, "ZIP contents"));
     }
 
+    @Test public void anOfficePreviewCanBeShownAsRawBytes() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("a.docx", docx()), null, false, false);
+        settle();
+        assertTrue("the bytes are offered", click(screen(c.get()), "Show raw bytes"));
+        settle();
+        assertNull("the preview is replaced by the bytes",
+                find(screen(c.get()), TextView.class, "Text preview, not the real layout"));
+    }
+
     @Test public void aConvertDestinationResultReachesTheConvertCard() throws Exception {
         ActivityController<ViewerActivity> c =
                 open(file("n.txt", "hello there".getBytes(StandardCharsets.UTF_8)), null, false, false);
