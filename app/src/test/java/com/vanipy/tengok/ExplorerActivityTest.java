@@ -241,19 +241,32 @@ public class ExplorerActivityTest {
     }
 
     @Test public void aReadThatLandsAfterTheScreenIsClosingIsDropped() {
+        Docs.FOLDERS.put("Download",
+                java.util.Collections.singletonList(dir("primary:Download/late", "Late Folder")));
         Docs.delayMs = 400;
         ActivityController<ExplorerActivity> c = open(TREE);
+        String before = labels(c.get());
         c.get().finish();
         settle();
         assertTrue(c.get().isFinishing());
+        // The drop is the point of the test, so assert it directly: a listing that
+        // arrives after the screen starts closing must not reach the view tree.
+        assertEquals("the late listing added nothing to the screen",
+                before, labels(c.get()));
     }
 
     @Test public void aReadThatLandsAfterTheScreenIsGoneIsDropped() {
+        Docs.FOLDERS.put("Download",
+                java.util.Collections.singletonList(dir("primary:Download/late", "Late Folder")));
         Docs.delayMs = 400;
         ActivityController<ExplorerActivity> c = open(TREE);
+        String before = labels(c.get());
+        assertTrue("the screen was showing something first: " + before, before.length() > 0);
         c.pause().stop().destroy();
         settle();
         assertTrue(c.get().isDestroyed());
+        assertEquals("the late listing added nothing to the screen",
+                before, labels(c.get()));
     }
 
     @Test public void withoutAFolderItClosesItself() {
