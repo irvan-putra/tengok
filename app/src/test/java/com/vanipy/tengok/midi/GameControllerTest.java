@@ -274,4 +274,42 @@ public class GameControllerTest {
         assertTrue("the tap jumped the clock to just before the next note", skipped);
         c.release();
     }
+
+    @Test public void aSongWithSmpteTimingSaysItCannotBePlayedHere() {
+        MidiFile m = song(0, 3, 0.5);
+        m.smpte = true;
+        GameController c = game(m, 0, null);
+        c.start();
+        settle(50);
+        assertNotNull("it says why rather than starting a broken round",
+                find(c.view(), TextView.class, "SMPTE timing"));
+        Button play = find(c.view(), Button.class, "play");
+        assertFalse("and the play control is disabled", play.isEnabled());
+        c.release();
+    }
+
+    @Test public void draggingTheTimelineScrubsTheSong() {
+        java.io.File backing = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(backing.getAbsolutePath()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(30_000, 0));
+        GameController c = game(song(0, 4, 1.0), 0, null);
+        c.start();
+        settle(80);
+        SeekBar timeline = find(c.view(), SeekBar.class, null);
+        assertNotNull("the timeline is there", timeline);
+        SeekBar.OnSeekBarChangeListener l =
+                org.robolectric.Shadows.shadowOf(timeline).getOnSeekBarChangeListener();
+        assertNotNull("it listens for drags", l);
+        l.onStartTrackingTouch(timeline);
+        l.onProgressChanged(timeline, 2500, true);
+        l.onStopTrackingTouch(timeline);
+        settle(80);
+        boolean scrubbed = false;
+        for (org.robolectric.shadows.ShadowLog.LogItem item : org.robolectric.shadows.ShadowLog.getLogs()) {
+            if (item.msg != null && item.msg.startsWith("TENGOK-GAME-SCRUB")) scrubbed = true;
+        }
+        assertTrue("the drag moved the song", scrubbed);
+        c.release();
+    }
 }

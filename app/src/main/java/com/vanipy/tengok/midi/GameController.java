@@ -176,6 +176,12 @@ public final class GameController {
     }
 
     private void setupRound() {
+        if (midi.smpte) {
+            // The round cannot be played on SMPTE timing: the constructor
+            // already says so and disables the controls. Writing a backing
+            // track here would throw out of the game screen, so it stops.
+            return;
+        }
         releaseBacking();
         scoring = new GameScoring(midi, userTrack);
         gameView.setSong(midi, scoring, userTrack);
