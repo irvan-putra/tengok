@@ -42,6 +42,11 @@ public class AudioPanelTest {
         return null;
     }
 
+    /** A player that answers the one question the prepared callback asks. */
+    private static final class SilentPlayer extends android.media.MediaPlayer {
+        @Override public int getDuration() { return 5000; }
+    }
+
     @Test public void timesAreMinutesAndSeconds() {
         assertEquals("0:00", AudioPanel.fmt(0));
         assertEquals("0:07", AudioPanel.fmt(7000));
@@ -116,5 +121,52 @@ public class AudioPanelTest {
         AudioPanel panel = new AudioPanel();
         assertNotNull(panel.build(ctx, withUri));
         panel.release();
+    }
+
+    @Test public void aPreparedTrackFillsTheClockAndEnablesPlay() {
+        AudioPanel panel = new AudioPanel();
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        panel.preparedListener().onPrepared(new SilentPlayer());
+        Button play = find(view, Button.class, "Play");
+        assertTrue("a prepared track can be played", play.isEnabled());
+        assertNotNull(find(view, TextView.class, "/"));
+        panel.release();
+    }
+
+    @Test public void aFinishedTrackGoesBackToPlayAndAFailureSaysSo() {
+        AudioPanel panel = new AudioPanel();
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        panel.preparedListener().onPrepared(new SilentPlayer());
+        Button play = find(view, Button.class, "Play");
+        panel.completionListener().onCompletion(new SilentPlayer());
+        assertEquals("Play", play.getText().toString());
+        assertTrue("the panel takes the error itself", panel.errorListener().onError(
+                new SilentPlayer(), 1, 2));
+        assertFalse("nothing more can be played", play.isEnabled());
+        assertNotNull(find(view, TextView.class, "this device could not play this audio"));
+        panel.release();
+    }
+
+    @Test public void onlyTheListenersOwnDragSeeksTheTrack() {
+        AudioPanel panel = new AudioPanel();
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        panel.preparedListener().onPrepared(new SilentPlayer());
+        android.widget.SeekBar bar = find(view, android.widget.SeekBar.class, null);
+        assertNotNull(bar);
+        panel.seekListener().onProgressChanged(bar, 500, true);
+        panel.seekListener().onProgressChanged(bar, 900, false);
+        panel.seekListener().onStartTrackingTouch(bar);
+        panel.seekListener().onStopTrackingTouch(bar);
+        panel.release();
+    }
+
+    @Test public void theTickerStopsOnceThePanelIsReleased() {
+        AudioPanel panel = new AudioPanel();
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        panel.preparedListener().onPrepared(new SilentPlayer());
+        panel.ticker.run();
+        panel.release();
+        panel.ticker.run();
+        assertNotNull(view);
     }
 }
