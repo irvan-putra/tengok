@@ -54,6 +54,9 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                // Robolectric's file-descriptor interceptor reaches into java.io on JDK 17, which is
+                // closed by default; the app reads real files through ParcelFileDescriptor.
+                it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED")
                 // Robolectric defines the app's classes in its own sandbox classloader, which reports
                 // no source location; without this every class a Robolectric test exercises is
                 // measured as if it never ran.
