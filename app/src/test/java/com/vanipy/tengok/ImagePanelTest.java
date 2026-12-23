@@ -25,7 +25,7 @@ import org.robolectric.annotation.Config;
 /** The image screen: the size it reads, the downsample, and the zoom view's gestures. */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34, shadows = {ImagePanelTest.BrokenFileFactory.class,
-        ImagePanelTest.AnimatorChoice.class, ImagePanelTest.QuietAnimation.class})
+        ImagePanelTest.AnimatorChoice.class})
 public class ImagePanelTest {
 
     private final Context ctx = RuntimeEnvironment.getApplication();
@@ -151,48 +151,50 @@ public class ImagePanelTest {
         BrokenFileFactory.noPixels = false;
     }
 
+    /** An animation that starts without its native half, and one that cannot start at all. */
+    public static class QuietAnimation extends android.graphics.drawable.AnimatedImageDrawable {
+        boolean started;
+
+        @Override public void start() {
+            started = true;
+        }
+    }
+
+    public static class BrokenAnimation extends android.graphics.drawable.AnimatedImageDrawable {
+        @Override public void start() {
+            throw new IllegalStateException("no codec for this animation");
+        }
+    }
+
     /** Picks what the platform's image decoder hands back: an animation, a plain picture, or a refusal. */
     @org.robolectric.annotation.Implements(android.graphics.ImageDecoder.class)
     public static class AnimatorChoice {
         static boolean animated;
+        static boolean brokenAnimation;
         static boolean refuse;
+        static QuietAnimation lastAnimation;
 
         @org.robolectric.annotation.Implementation
         protected static android.graphics.drawable.Drawable decodeDrawable(android.graphics.ImageDecoder.Source src)
                 throws IOException {
             if (refuse) throw new IOException("no decoder can read this source");
-            if (animated) return uninitialised(android.graphics.drawable.AnimatedImageDrawable.class);
+            if (brokenAnimation) return new BrokenAnimation();
+            if (animated) {
+                lastAnimation = new QuietAnimation();
+                return lastAnimation;
+            }
             return new android.graphics.drawable.BitmapDrawable(
                     org.robolectric.RuntimeEnvironment.getApplication().getResources(),
                     Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888));
         }
 
-        /** An instance with no state behind it, which is all the screen touches. */
-        @SuppressWarnings("unchecked")
-        static <T> T uninitialised(Class<T> type) {
-            try {
-                Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
-                java.lang.reflect.Field f = unsafeClass.getDeclaredField("theUnsafe");
-                f.setAccessible(true);
-                Object unsafe = f.get(null);
-                return (T) unsafeClass.getMethod("allocateInstance", Class.class).invoke(unsafe, type);
-            } catch (Exception e) {
-                throw new AssertionError("cannot make a " + type.getSimpleName(), e);
-            }
-        }
-    }
-
-    /** A real animation's start() needs its native half; the screen only calls start(). */
-    @org.robolectric.annotation.Implements(android.graphics.drawable.AnimatedImageDrawable.class)
-    public static class QuietAnimation extends org.robolectric.shadows.ShadowDrawable {
-        @org.robolectric.annotation.Implementation
-        protected void start() {
-        }
     }
 
     @org.junit.After public void clearAnimatorChoice() {
         AnimatorChoice.animated = false;
+        AnimatorChoice.brokenAnimation = false;
         AnimatorChoice.refuse = false;
+        AnimatorChoice.lastAnimation = null;
     }
 
     @Test public void dataThatIsNotAnImageIsRefused() {
@@ -491,6 +493,16 @@ public class ImagePanelTest {
         View root = ImagePanel.build(ctx, bytes("dot.gif", gif), gif);
         assertNotNull("the animation is on screen", find(root, android.widget.ImageView.class, null));
         assertNotNull("and the screen says what it is",
+                find(root, TextView.class, "animated GIF"));
+        assertTrue("and it was started", AnimatorChoice.lastAnimation.started);
+    }
+
+    @Test public void anAnimationThatWillNotStartStillShowsItsPicture() {
+        AnimatorChoice.brokenAnimation = true;
+        byte[] gif = gif();
+        View root = ImagePanel.build(ctx, bytes("dot.gif", gif), gif);
+        assertNotNull("the picture is on screen", find(root, android.widget.ImageView.class, null));
+        assertNotNull("and the screen still says what it is",
                 find(root, TextView.class, "animated GIF"));
     }
 }
