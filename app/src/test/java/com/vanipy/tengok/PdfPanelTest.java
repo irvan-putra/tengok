@@ -1,0 +1,260 @@
+package com.vanipy.tengok;
+
+import static org.junit.Assert.*;
+
+import android.content.Context;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+
+/** The PDF screen: a source it cannot seek, a real file, the page buttons and the zoom steps. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34, shadows = {PdfPanelTest.FakeRenderer.class, PdfPanelTest.FakePage.class})
+public class PdfPanelTest {
+
+    /** The phone's PDF engine, stood in for so the screen's own logic can run. */
+    @org.robolectric.annotation.Implements(android.graphics.pdf.PdfRenderer.class)
+    public static class FakeRenderer {
+        static int pages = 1;
+        static boolean refuseOpen;
+
+        @org.robolectric.annotation.Implementation
+        protected void __constructor__(android.os.ParcelFileDescriptor fd) throws IOException {
+            if (refuseOpen) throw new IOException("this PDF is damaged");
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected int getPageCount() {
+            return pages;
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected android.graphics.pdf.PdfRenderer.Page openPage(int index) {
+            return org.robolectric.shadow.api.Shadow.newInstanceOf(android.graphics.pdf.PdfRenderer.Page.class);
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected void close() {
+        }
+    }
+
+    @org.robolectric.annotation.Implements(android.graphics.pdf.PdfRenderer.Page.class)
+    public static class FakePage {
+        static boolean refuseRender;
+
+        @org.robolectric.annotation.Implementation
+        protected int getWidth() {
+            return 600;
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected int getHeight() {
+            return 800;
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected void render(android.graphics.Bitmap destination, android.graphics.Rect destClip,
+                android.graphics.Matrix transform, int renderMode) {
+            if (refuseRender) throw new IllegalStateException("the page will not draw");
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected void close() {
+        }
+    }
+
+    private final Context ctx = RuntimeEnvironment.getApplication();
+
+    private static void collect(View v, java.util.List<View> out) {
+        out.add(v);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out);
+        }
+    }
+
+    private static <T extends View> T find(View root, Class<T> type, String text) {
+        java.util.List<View> all = new java.util.ArrayList<>();
+        collect(root, all);
+        for (View v : all) if (type.isInstance(v)) {
+            CharSequence t = (v instanceof TextView) ? ((TextView) v).getText() : null;
+            if (text == null || (t != null && t.toString().contains(text))) return type.cast(v);
+        }
+        return null;
+    }
+
+    private static void settle() {
+        for (int i = 0; i < 120; i++) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private static Source streaming() {
+        return new Source() {
+            @Override public java.io.InputStream open() {
+                return new java.io.ByteArrayInputStream(new byte[] {'%', 'P', 'D', 'F'});
+            }
+        };
+    }
+
+    private Source onDisk() throws Exception {
+        File f = new File(ctx.getCacheDir(), "doc.pdf");
+        try (FileOutputStream out = new FileOutputStream(f)) {
+            out.write("%PDF-1.4\n%%EOF\n".getBytes("US-ASCII"));
+        }
+        return new Source.FileSource(f);
+    }
+
+    @Test public void aSourceItCannotSeekIsRefusedWithAReason() {
+        PdfPanel panel = new PdfPanel();
+        try {
+            panel.build(ctx, streaming());
+            fail("a stream-only source was accepted");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("seekable file"));
+        }
+        panel.release();
+    }
+
+    @Test public void aPdfWithPagesShowsTheFirstOne() throws Exception {
+        FakeRenderer.pages = 3;
+        PdfPanel panel = new PdfPanel();
+        View root = panel.build(ctx, onDisk());
+        settle();
+        TextView label = find(root, TextView.class, "Page 1 of 3");
+        assertNotNull("the page counter", label);
+        assertTrue(label.getText().toString(), label.getText().toString().contains("100%"));
+        assertNotNull(find(root, ImageView.class, null));
+        panel.release();
+    }
+
+    @Test public void thePageButtonsStopAtBothEnds() throws Exception {
+        FakeRenderer.pages = 2;
+        PdfPanel panel = new PdfPanel();
+        View root = panel.build(ctx, onDisk());
+        settle();
+        Button next = find(root, Button.class, "Next");
+        Button prev = find(root, Button.class, "Prev");
+        assertNotNull(next);
+        assertNotNull(prev);
+        prev.performClick();
+        settle();
+        assertNotNull(find(root, TextView.class, "Page 1 of 2"));
+        next.performClick();
+        settle();
+        assertNotNull(find(root, TextView.class, "Page 2 of 2"));
+        next.performClick();
+        settle();
+        assertNotNull(find(root, TextView.class, "Page 2 of 2"));
+        panel.release();
+    }
+
+    @Test public void theZoomStepsRunFromOneHundredToThreeHundred() throws Exception {
+        FakeRenderer.pages = 1;
+        PdfPanel panel = new PdfPanel();
+        View root = panel.build(ctx, onDisk());
+        settle();
+        Button in = find(root, Button.class, "+");
+        Button out = find(root, Button.class, "−");
+        assertNotNull(in);
+        assertNotNull(out);
+        out.performClick();
+        settle();
+        assertNotNull(find(root, TextView.class, "100%"));
+        in.performClick();
+        settle();
+        assertNotNull(find(root, TextView.class, "150%"));
+        in.performClick();
+        in.performClick();
+        settle();
+        assertNotNull(find(root, TextView.class, "300%"));
+        in.performClick();
+        settle();
+        assertNotNull(find(root, TextView.class, "300%"));
+        panel.release();
+    }
+
+    @Test public void aPdfWithNoPagesIsRefused() throws Exception {
+        FakeRenderer.pages = 0;
+        PdfPanel panel = new PdfPanel();
+        try {
+            panel.build(ctx, onDisk());
+            fail("an empty PDF was accepted");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("no pages"));
+        }
+    }
+
+    @Test public void aDamagedPdfIsRefusedWithItsReason() throws Exception {
+        FakeRenderer.pages = 1;
+        FakeRenderer.refuseOpen = true;
+        try {
+            new PdfPanel().build(ctx, onDisk());
+            fail("a damaged PDF was accepted");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("damaged"));
+            assertTrue(e.getMessage(), e.getMessage().contains("this PDF is damaged"));
+        } finally {
+            FakeRenderer.refuseOpen = false;
+        }
+    }
+
+    @Test public void aPageThatWillNotDrawSaysWhichFailure() throws Exception {
+        FakeRenderer.pages = 1;
+        FakePage.refuseRender = true;
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        try {
+            PdfPanel panel = new PdfPanel();
+            View root = panel.build(host, onDisk());
+            host.setContentView(root);   // the render result is posted to the image view
+            settle();
+            assertNotNull(find(root, TextView.class, "couldn't draw this page"));
+            panel.release();
+        } finally {
+            FakePage.refuseRender = false;
+        }
+    }
+
+    @Test public void aPageThatDrawsReplacesTheImageAndItsStatus() throws Exception {
+        FakeRenderer.pages = 1;
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        PdfPanel panel = new PdfPanel();
+        View root = panel.build(host, onDisk());
+        host.setContentView(root);
+        settle();
+        ImageView image = find(root, ImageView.class, null);
+        assertNotNull(image);
+        assertNotNull("a page was drawn", image.getDrawable());
+        assertNotNull(find(root, TextView.class, "Page view only"));
+        panel.release();
+    }
+
+    @Test public void releasingTwiceIsSafe() throws Exception {
+        FakeRenderer.pages = 1;
+        PdfPanel panel = new PdfPanel();
+        panel.build(ctx, onDisk());
+        settle();
+        panel.release();
+        panel.release();
+        assertNotNull(panel);
+    }
+}
