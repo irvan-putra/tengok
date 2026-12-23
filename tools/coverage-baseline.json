@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 14567,
-  "branches": 1376,
-  "functions": 284,
-  "lines": 2017
+  "instructions": 15074,
+  "branches": 1398,
+  "functions": 291,
+  "lines": 2091
  },
  "files": {
   "instructions": {
@@ -42,7 +42,7 @@
    "com/vanipy/tengok/midi/MidiKeyboard.java": 0,
    "com/vanipy/tengok/midi/MidiPanel.java": 0,
    "com/vanipy/tengok/midi/MidiWriter.java": 574,
-   "com/vanipy/tengok/midi/PianoRollView.java": 0,
+   "com/vanipy/tengok/midi/PianoRollView.java": 507,
    "com/vanipy/tengok/midi/TonePlayer.java": 0
   },
   "branches": {
@@ -80,7 +80,7 @@
    "com/vanipy/tengok/midi/MidiKeyboard.java": 0,
    "com/vanipy/tengok/midi/MidiPanel.java": 0,
    "com/vanipy/tengok/midi/MidiWriter.java": 28,
-   "com/vanipy/tengok/midi/PianoRollView.java": 0,
+   "com/vanipy/tengok/midi/PianoRollView.java": 22,
    "com/vanipy/tengok/midi/TonePlayer.java": 0
   },
   "functions": {
@@ -119,7 +119,7 @@
    "com/vanipy/tengok/midi/MidiKeyboard.java": 0,
    "com/vanipy/tengok/midi/MidiPanel.java": 0,
    "com/vanipy/tengok/midi/MidiWriter.java": 7,
-   "com/vanipy/tengok/midi/PianoRollView.java": 0,
+   "com/vanipy/tengok/midi/PianoRollView.java": 7,
    "com/vanipy/tengok/midi/TonePlayer.java": 0
   },
   "lines": {
@@ -158,7 +158,7 @@
    "com/vanipy/tengok/midi/MidiKeyboard.java": 0,
    "com/vanipy/tengok/midi/MidiPanel.java": 0,
    "com/vanipy/tengok/midi/MidiWriter.java": 62,
-   "com/vanipy/tengok/midi/PianoRollView.java": 0,
+   "com/vanipy/tengok/midi/PianoRollView.java": 74,
    "com/vanipy/tengok/midi/TonePlayer.java": 0
   }
  }
