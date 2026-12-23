@@ -148,4 +148,19 @@ public class SourceTest {
         }
         assertEquals(3, new Source.BytesSource("s", "abc".getBytes(StandardCharsets.UTF_8)).readAll(50).length);
     }
+
+    @Test public void aContentUriAsksTheResolverForAFileDescriptor() throws Exception {
+        android.net.Uri uri = android.net.Uri.parse("content://media/audio/2");
+        Source s = Source.forUri(ctx, uri);
+        try {
+            assertNull("nothing is registered for this uri in a test", s.openFd());
+        } catch (java.io.IOException expected) {
+            assertNotNull(expected.getMessage());
+        }
+        try {
+            assertNull(new Source.UriSource(ctx, uri).openFd());
+        } catch (java.io.IOException expected) {
+            assertNotNull(expected.getMessage());
+        }
+    }
 }

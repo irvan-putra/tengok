@@ -191,4 +191,13 @@ public class MidiKeyboardTest {
         assertEquals(java.util.Collections.singletonList(67), heard);
         keyboard.close();
     }
+
+    @Test public void theReceiverHandsAKeyToTheListenerOnTheMainThread() throws Exception {
+        final java.util.List<String> heard = new java.util.ArrayList<>();
+        MidiKeyboard keyboard = keyboard((pitch, velocity) -> heard.add(pitch + "@" + velocity));
+        byte[] bytes = {(byte) 0x90, 60, 100};
+        keyboard.receiver().onSend(bytes, 0, bytes.length, 0);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("60@100", heard.get(0));
+    }
 }

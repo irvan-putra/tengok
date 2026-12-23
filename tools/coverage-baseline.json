@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 30263,
-  "branches": 2708,
-  "functions": 633,
-  "lines": 4871
+  "instructions": 30292,
+  "branches": 2709,
+  "functions": 637,
+  "lines": 4874
  },
  "files": {
   "instructions": {
@@ -42,7 +42,7 @@
    "com/vanipy/tengok/midi/GmNames.java": 602,
    "com/vanipy/tengok/midi/KeyWindow.java": 343,
    "com/vanipy/tengok/midi/MidiFile.java": 1398,
-   "com/vanipy/tengok/midi/MidiKeyboard.java": 200,
+   "com/vanipy/tengok/midi/MidiKeyboard.java": 229,
    "com/vanipy/tengok/midi/MidiPanel.java": 1392,
    "com/vanipy/tengok/midi/MidiWriter.java": 579,
    "com/vanipy/tengok/midi/PianoRollView.java": 507,
@@ -62,7 +62,7 @@
    "com/vanipy/tengok/MainActivity.java": 54,
    "com/vanipy/tengok/Meta.java": 12,
    "com/vanipy/tengok/OfficePanel.java": 12,
-   "com/vanipy/tengok/OfficeText.java": 205,
+   "com/vanipy/tengok/OfficeText.java": 206,
    "com/vanipy/tengok/PdfPanel.java": 32,
    "com/vanipy/tengok/Recents.java": 28,
    "com/vanipy/tengok/SafeXml.java": 16,
@@ -124,7 +124,7 @@
    "com/vanipy/tengok/midi/GmNames.java": 3,
    "com/vanipy/tengok/midi/KeyWindow.java": 18,
    "com/vanipy/tengok/midi/MidiFile.java": 26,
-   "com/vanipy/tengok/midi/MidiKeyboard.java": 9,
+   "com/vanipy/tengok/midi/MidiKeyboard.java": 13,
    "com/vanipy/tengok/midi/MidiPanel.java": 26,
    "com/vanipy/tengok/midi/MidiWriter.java": 7,
    "com/vanipy/tengok/midi/PianoRollView.java": 7,
@@ -166,7 +166,7 @@
    "com/vanipy/tengok/midi/GmNames.java": 6,
    "com/vanipy/tengok/midi/KeyWindow.java": 50,
    "com/vanipy/tengok/midi/MidiFile.java": 243,
-   "com/vanipy/tengok/midi/MidiKeyboard.java": 49,
+   "com/vanipy/tengok/midi/MidiKeyboard.java": 52,
    "com/vanipy/tengok/midi/MidiPanel.java": 238,
    "com/vanipy/tengok/midi/MidiWriter.java": 62,
    "com/vanipy/tengok/midi/PianoRollView.java": 74,

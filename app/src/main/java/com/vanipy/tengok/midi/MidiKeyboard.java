@@ -67,13 +67,18 @@ public final class MidiKeyboard {
         try {
             port = d.openOutputPort(0);
             if (port != null) {
-                port.connect(new Receiver());
+                port.connect(receiver());
                 Log.i(TAG, "TENGOK-GAME-MIDI keyboard connected: " + info.getType());
             }
         } catch (RuntimeException e) {
             Log.i(TAG, "TENGOK-GAME-MIDI open failed");
             close();
         }
+    }
+
+    /** The receiver the port connects with; a test can drive it directly. */
+    MidiReceiver receiver() {
+        return new Receiver();
     }
 
     private final class Receiver extends MidiReceiver {
