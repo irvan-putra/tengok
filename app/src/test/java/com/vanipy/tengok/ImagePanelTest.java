@@ -120,6 +120,7 @@ public class ImagePanelTest {
     @org.robolectric.annotation.Implements(android.graphics.BitmapFactory.class)
     public static class BrokenFileFactory extends org.robolectric.shadows.ShadowBitmapFactory {
         static boolean sizeless;
+        static boolean heightless;
         static boolean noPixels;
 
         @org.robolectric.annotation.Implementation
@@ -132,6 +133,13 @@ public class ImagePanelTest {
                 }
                 return null;
             }
+            if (heightless) {
+                if (opts != null) {
+                    opts.outWidth = 10;
+                    opts.outHeight = -1;
+                }
+                return null;
+            }
             if (noPixels && opts != null && !opts.inJustDecodeBounds) return null;
             return org.robolectric.shadows.ShadowBitmapFactory.decodeStream(is, outPadding, opts);
         }
@@ -139,6 +147,7 @@ public class ImagePanelTest {
 
     @org.junit.After public void clearBrokenFile() {
         BrokenFileFactory.sizeless = false;
+        BrokenFileFactory.heightless = false;
         BrokenFileFactory.noPixels = false;
     }
 
@@ -386,5 +395,93 @@ public class ImagePanelTest {
         View root = ImagePanel.build(ctx, s, gif());
         assertNotNull("the still decoder takes over",
                 find(root, ImagePanel.ZoomImageView.class, null));
+    }
+
+    @Test public void anImageWhoseSizeCannotBeReadIsRefused() throws Exception {
+        BrokenFileFactory.sizeless = true;      // the decoder reports no size at all
+        try {
+            ImagePanel.decode(bytes("flat.png", png(10, 10)), 2048);
+            fail("an image with no size was decoded");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("could not be decoded"));
+        }
+    }
+
+    @Test public void aWideImageIsNotSampledForItsHeight() throws Exception {
+        // wider than the limit, shorter than it: the width alone must not drive
+        // the downsample
+        ImagePanel.Decoded d = ImagePanel.decode(bytes("wide.png", png(4000, 10)), 100);
+        assertEquals(1, d.sample);
+    }
+
+    @Test public void gifBytesAreCheckedByteByByte() {
+        assertFalse(ImagePanel.isGif("x.bin", "GXz".getBytes(StandardCharsets.US_ASCII)));
+        assertFalse(ImagePanel.isGif("x.bin", "GIX".getBytes(StandardCharsets.US_ASCII)));
+        assertTrue(ImagePanel.isGif("x.bin", "GIF89a".getBytes(StandardCharsets.US_ASCII)));
+    }
+
+    @Test
+    @Config(sdk = 27)
+    public void aGifOnAnOlderAndroidGoesThroughTheStillDecoder() {
+        byte[] gif = gif();
+        View root = ImagePanel.build(ctx, bytes("dot.gif", gif), gif);
+        assertNotNull("the still decoder shows the image", find(root, ImagePanel.ZoomImageView.class, null));
+    }
+
+    @Test public void aSourceWithNoBytesUriOrFileFallsBackToTheStillDecoder() throws Exception {
+        final byte[] still = png(4, 4);
+        Source opaque = new Source() {
+            @Override public java.io.InputStream open() {
+                return new java.io.ByteArrayInputStream(still);
+            }
+        };
+        // the bytes say GIF, so the animator is asked first, but this source has
+        // no bytes, no uri and no file for it: the still decoder takes over
+        View root = ImagePanel.build(ctx, opaque, gif());
+        assertNotNull("the panel is still drawn", root);
+        assertNotNull("and the picture is there", find(root, ImagePanel.ZoomImageView.class, null));
+    }
+
+    @Test public void aGifTheAnimatorCannotOpenFallsBackToTheStillDecoder() {
+        // the provider hands the animator a stream that will not open
+        final android.net.Uri uri = android.net.Uri.parse("content://simulated/broken.gif");
+        org.robolectric.Shadows.shadowOf(ctx.getContentResolver()).registerInputStream(uri,
+                new java.io.InputStream() {
+                    @Override public int read() throws IOException {
+                        throw new IOException("the provider went away");
+                    }
+                });
+        Source broken = new Source() {
+            @Override public java.io.InputStream open() {
+                return new java.io.ByteArrayInputStream(new byte[] {'G', 'I', 'F', '8', '9', 'a'});
+            }
+
+            @Override public android.net.Uri uri() {
+                return uri;
+            }
+        };
+        View root = ImagePanel.build(ctx, broken, gif());
+        assertNotNull("the panel is still drawn", root);
+    }
+
+    @Test public void aTouchOnAZoomViewWithNoParentIsFine() throws Exception {
+        View root = ImagePanel.build(ctx, bytes("small.png", png(4, 4)), null);
+        ImagePanel.ZoomImageView zoom = find(root, ImagePanel.ZoomImageView.class, null);
+        assertNotNull(zoom);
+        ((ViewGroup) zoom.getParent()).removeView(zoom);
+        assertNull(zoom.getParent());
+        long t = android.os.SystemClock.uptimeMillis();
+        zoom.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 5, 5, 0));
+        zoom.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, 5, 5, 0));
+    }
+
+    @Test public void anImageWithAWidthAndNoHeightIsRefused() throws Exception {
+        BrokenFileFactory.heightless = true;   // a width but no height
+        try {
+            ImagePanel.decode(bytes("flat.png", png(10, 10)), 2048);
+            fail("an image with no height was decoded");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("could not be decoded"));
+        }
     }
 }
