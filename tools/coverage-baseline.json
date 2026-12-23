@@ -1,16 +1,16 @@
 {
  "totals": {
-  "instructions": 27165,
-  "branches": 2134,
-  "functions": 552,
-  "lines": 4363
+  "instructions": 27290,
+  "branches": 2141,
+  "functions": 553,
+  "lines": 4383
  },
  "files": {
   "instructions": {
    "com/vanipy/tengok/AudioPanel.java": 355,
    "com/vanipy/tengok/Convert.java": 154,
    "com/vanipy/tengok/ConvertPanel.java": 394,
-   "com/vanipy/tengok/CrashLog.java": 228,
+   "com/vanipy/tengok/CrashLog.java": 353,
    "com/vanipy/tengok/DiagLog.java": 205,
    "com/vanipy/tengok/ExplorerActivity.java": 873,
    "com/vanipy/tengok/FixtureActivity.java": 1772,
@@ -52,7 +52,7 @@
    "com/vanipy/tengok/AudioPanel.java": 17,
    "com/vanipy/tengok/Convert.java": 13,
    "com/vanipy/tengok/ConvertPanel.java": 32,
-   "com/vanipy/tengok/CrashLog.java": 30,
+   "com/vanipy/tengok/CrashLog.java": 37,
    "com/vanipy/tengok/DiagLog.java": 15,
    "com/vanipy/tengok/ExplorerActivity.java": 64,
    "com/vanipy/tengok/FixtureActivity.java": 42,
@@ -92,7 +92,7 @@
    "com/vanipy/tengok/AudioPanel.java": 13,
    "com/vanipy/tengok/Convert.java": 4,
    "com/vanipy/tengok/ConvertPanel.java": 13,
-   "com/vanipy/tengok/CrashLog.java": 8,
+   "com/vanipy/tengok/CrashLog.java": 9,
    "com/vanipy/tengok/DiagLog.java": 11,
    "com/vanipy/tengok/ExplorerActivity.java": 16,
    "com/vanipy/tengok/FixtureActivity.java": 28,
@@ -134,7 +134,7 @@
    "com/vanipy/tengok/AudioPanel.java": 75,
    "com/vanipy/tengok/Convert.java": 28,
    "com/vanipy/tengok/ConvertPanel.java": 85,
-   "com/vanipy/tengok/CrashLog.java": 45,
+   "com/vanipy/tengok/CrashLog.java": 65,
    "com/vanipy/tengok/DiagLog.java": 46,
    "com/vanipy/tengok/ExplorerActivity.java": 172,
    "com/vanipy/tengok/FixtureActivity.java": 285,
