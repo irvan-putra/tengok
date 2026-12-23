@@ -366,4 +366,29 @@ public class OfficeTextTest {
                 "ppt/slides/slide1.xml.bak", "not a slide"));
         assertTrue(r.sections.get(0).text.contains("hello"));
     }
+
+    @Test public void moreSheetsThanTheSectionLimitStopAtIt() throws Exception {
+        StringBuilder wb = new StringBuilder("<workbook xmlns:r='r'><sheets>");
+        StringBuilder rels = new StringBuilder("<Relationships>");
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        for (int i = 1; i <= 205; i++) {
+            wb.append("<sheet name='S").append(i).append("' sheetId='").append(i)
+                    .append("' r:id='rId").append(i).append("'/>");
+            rels.append("<Relationship Id='rId").append(i).append("' Target='worksheets/sheet")
+                    .append(i).append(".xml'/>");
+            parts.add("xl/worksheets/sheet" + i + ".xml");
+            parts.add("<worksheet><sheetData><row r='1'><c r='A1'><v>" + i
+                    + "</v></c></row></sheetData></worksheet>");
+        }
+        wb.append("</sheets></workbook>");
+        rels.append("</Relationships>");
+        java.util.List<String> all = new java.util.ArrayList<>();
+        all.add("xl/workbook.xml");
+        all.add(wb.toString());
+        all.add("xl/_rels/workbook.xml.rels");
+        all.add(rels.toString());
+        all.addAll(parts);
+        OfficeText.Result r = OfficeText.read(zip(all.toArray(new String[0])));
+        assertTrue("no more sections than the limit", r.sections.size() <= OfficeText.MAX_SECTIONS);
+    }
 }
