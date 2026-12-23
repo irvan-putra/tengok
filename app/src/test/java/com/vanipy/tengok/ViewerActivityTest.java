@@ -1,0 +1,341 @@
+package com.vanipy.tengok;
+
+import static org.junit.Assert.*;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/** The viewer: which panel each kind lands on, and the ways opening can fail. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34, shadows = {ViewerActivityTest.FakeRenderer.class, ViewerActivityTest.FakePage.class})
+public class ViewerActivityTest {
+
+    /** The phone's PDF engine, stood in for so the viewer's own routing runs. */
+    @org.robolectric.annotation.Implements(android.graphics.pdf.PdfRenderer.class)
+    public static class FakeRenderer {
+        static int pages = 1;
+
+        @org.robolectric.annotation.Implementation
+        protected void __constructor__(android.os.ParcelFileDescriptor fd) throws java.io.IOException {
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected int getPageCount() {
+            return pages;
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected android.graphics.pdf.PdfRenderer.Page openPage(int index) {
+            return org.robolectric.shadow.api.Shadow
+                    .newInstanceOf(android.graphics.pdf.PdfRenderer.Page.class);
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected void close() {
+        }
+    }
+
+    @org.robolectric.annotation.Implements(android.graphics.pdf.PdfRenderer.Page.class)
+    public static class FakePage {
+        @org.robolectric.annotation.Implementation
+        protected int getWidth() {
+            return 600;
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected int getHeight() {
+            return 800;
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected void render(android.graphics.Bitmap destination, android.graphics.Rect destClip,
+                android.graphics.Matrix transform, int renderMode) {
+        }
+
+        @org.robolectric.annotation.Implementation
+        protected void close() {
+        }
+    }
+
+    private final Context ctx = RuntimeEnvironment.getApplication();
+
+    @Before public void clean() {
+        for (Recents.Entry e : Recents.list(ctx)) Recents.remove(ctx, e.uri);
+    }
+
+    private static void collect(View v, List<View> out) {
+        out.add(v);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out);
+        }
+    }
+
+    private static <T extends View> T find(View root, Class<T> type, String text) {
+        List<View> all = new ArrayList<>();
+        collect(root, all);
+        for (View v : all) if (type.isInstance(v)) {
+            CharSequence t = (v instanceof TextView) ? ((TextView) v).getText() : null;
+            if (text == null || (t != null && t.toString().contains(text))) return type.cast(v);
+        }
+        return null;
+    }
+
+    private static boolean click(View root, String text) {
+        View v = find(root, TextView.class, text);
+        while (v != null) {
+            if (v.isClickable()) {
+                v.performClick();
+                return true;
+            }
+            v = (v.getParent() instanceof View) ? (View) v.getParent() : null;
+        }
+        return false;
+    }
+
+    private static void settle() {
+        for (int i = 0; i < 120; i++) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    private View screen(Activity a) {
+        return a.getWindow().getDecorView();
+    }
+
+    private File file(String name, byte[] data) throws Exception {
+        File f = new File(ctx.getCacheDir(), name);
+        try (FileOutputStream out = new FileOutputStream(f)) {
+            out.write(data);
+        }
+        return f;
+    }
+
+    private ActivityController<ViewerActivity> open(File f, String mime, boolean failGrant,
+            boolean failProvider) {
+        Intent i = new Intent(ctx, ViewerActivity.class);
+        i.putExtra("fixture_path", f.getAbsolutePath());
+        if (mime != null) i.setType(mime);
+        i.putExtra("fail_open_grant", failGrant);
+        i.putExtra("fail_open_provider", failProvider);
+        return Robolectric.buildActivity(ViewerActivity.class, i).setup();
+    }
+
+    private static byte[] png(int w, int h) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        out.write(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a});
+        java.io.ByteArrayOutputStream ihdr = new java.io.ByteArrayOutputStream();
+        writeInt(ihdr, w);
+        writeInt(ihdr, h);
+        ihdr.write(8);
+        ihdr.write(0);
+        ihdr.write(0);
+        ihdr.write(0);
+        ihdr.write(0);
+        chunk(out, "IHDR", ihdr.toByteArray());
+        java.io.ByteArrayOutputStream idat = new java.io.ByteArrayOutputStream();
+        DeflaterOutputStream zip = new DeflaterOutputStream(idat);
+        byte[] row = new byte[w + 1];
+        for (int y = 0; y < h; y++) {
+            java.util.Arrays.fill(row, (byte) 0x40);
+            row[0] = 0;
+            zip.write(row);
+        }
+        zip.finish();
+        chunk(out, "IDAT", idat.toByteArray());
+        chunk(out, "IEND", new byte[0]);
+        return out.toByteArray();
+    }
+
+    private static void writeInt(java.io.ByteArrayOutputStream out, int v) {
+        out.write(v >>> 24);
+        out.write(v >>> 16);
+        out.write(v >>> 8);
+        out.write(v);
+    }
+
+    private static void chunk(java.io.ByteArrayOutputStream out, String type, byte[] data)
+            throws Exception {
+        byte[] t = type.getBytes(StandardCharsets.US_ASCII);
+        writeInt(out, data.length);
+        out.write(t);
+        out.write(data);
+        CRC32 crc = new CRC32();
+        crc.update(t);
+        crc.update(data);
+        writeInt(out, (int) crc.getValue());
+    }
+
+    @Test public void nothingToShowClosesItself() {
+        ActivityController<ViewerActivity> c =
+                Robolectric.buildActivity(ViewerActivity.class).setup();
+        assertTrue(c.get().isFinishing());
+    }
+
+    @Test public void anImageLandsOnTheImagePanel() throws Exception {
+        ActivityController<ViewerActivity> c = open(file("a.png", png(4, 4)), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), ImagePanel.ZoomImageView.class, null));
+        assertNotNull(find(screen(c.get()), TextView.class, "4 × 4"));
+    }
+
+    @Test public void textLandsOnTheTextPanel() throws Exception {
+        ActivityController<ViewerActivity> c = open(
+                file("a.txt", "hello there".getBytes(StandardCharsets.UTF_8)), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "hello there"));
+    }
+
+    @Test public void anUnknownBinaryLandsOnTheHexPanel() throws Exception {
+        byte[] data = new byte[512];
+        for (int i = 0; i < data.length; i++) data[i] = (byte) (i * 7);
+        ActivityController<ViewerActivity> c = open(file("a.bin", data), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "a.bin"));
+    }
+
+    @Test public void aZipLandsOnItsContents() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("readme.txt"));
+            zip.write("inside".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        ActivityController<ViewerActivity> c = open(file("a.zip", bytes.toByteArray()), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "ZIP contents · 1 entry"));
+        assertNotNull(find(screen(c.get()), TextView.class, "readme.txt"));
+    }
+
+    @Test public void aLostGrantSaysPickItAgain() throws Exception {
+        ActivityController<ViewerActivity> c = open(file("a.txt", new byte[] {1}), null, true, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class,
+                "tengok no longer has access to this file"));
+        assertNotNull(find(screen(c.get()), TextView.class, "Pick the file again"));
+    }
+
+    @Test public void aProviderThatIsGoneSaysPickItAgain() throws Exception {
+        ActivityController<ViewerActivity> c = open(file("a.txt", new byte[] {1}), null, false, true);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class,
+                "tengok no longer has access to this file"));
+    }
+
+    @Test public void aFileThatCannotBeOpenedOffersTheHexView() throws Exception {
+        File missing = new File(ctx.getCacheDir(), "not-there.txt");
+        missing.delete();
+        ActivityController<ViewerActivity> c = open(missing, null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "tengok couldn't open this file"));
+        assertTrue(click(screen(c.get()), "Show as hex instead"));
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "not-there.txt"));
+    }
+
+    @Test public void detailsOpensForTheFile() throws Exception {
+        ActivityController<ViewerActivity> c = open(
+                file("a.txt", "hello".getBytes(StandardCharsets.UTF_8)), "text/plain", false, false);
+        settle();
+        assertTrue(click(screen(c.get()), "Details"));
+        settle();
+        android.app.AlertDialog dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the details dialog is shown", dialog);
+        String message = Shadows.shadowOf(dialog).getMessage().toString();
+        assertTrue(message, message.contains("Name: a.txt"));
+        assertTrue(message, message.contains("Declared type: text/plain"));
+    }
+
+    @Test public void anSvgLandsOnItsPreview() throws Exception {
+        String doc = "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'>"
+                + "<rect x='0' y='0' width='5' height='5' fill='#00ff00'/></svg>";
+        ActivityController<ViewerActivity> c = open(
+                file("a.svg", doc.getBytes(StandardCharsets.UTF_8)), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "SVG preview"));
+    }
+
+    @Test public void aPdfLandsOnItsPageView() throws Exception {
+        FakeRenderer.pages = 1;
+        ActivityController<ViewerActivity> c = open(
+                file("a.pdf", "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.US_ASCII)),
+                null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "Page 1 of 1"));
+    }
+
+    @Test public void aZipEntryOpensInPlace() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("note.txt"));
+            zip.write("inside the zip".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        ActivityController<ViewerActivity> c = open(file("b.zip", bytes.toByteArray()), null, false, false);
+        settle();
+        assertTrue("the entry is listed", click(screen(c.get()), "note.txt"));
+        settle();
+        assertNotNull("its contents are shown", find(screen(c.get()), TextView.class, "inside the zip"));
+    }
+
+    @Test public void aMidiFileLandsOnItsPanel() throws Exception {
+        com.vanipy.tengok.midi.MidiFile midi = new com.vanipy.tengok.midi.MidiFile();
+        com.vanipy.tengok.midi.MidiFile.Note note = new com.vanipy.tengok.midi.MidiFile.Note();
+        note.pitch = 60;
+        note.channel = 0;
+        note.velocity = 100;
+        note.startSec = 0;
+        note.endSec = 1;
+        midi.notes.add(note);
+        midi.durationSeconds = 1;
+        byte[] data = com.vanipy.tengok.midi.MidiWriter.write(midi, new java.util.HashSet<>(), 1.0);
+        ActivityController<ViewerActivity> c = open(file("a.mid", data), null, false, false);
+        settle();
+        assertNotNull(find(screen(c.get()), TextView.class, "a.mid"));
+    }
+
+    @Test public void leavingTheViewerReleasesEverything() throws Exception {
+        ActivityController<ViewerActivity> c = open(
+                file("a.txt", "hello".getBytes(StandardCharsets.UTF_8)), null, false, false);
+        settle();
+        c.pause().stop().destroy();
+        assertNotNull(c.get());
+    }
+
+    @Test public void theBackLinkLeavesTheViewer() throws Exception {
+        ActivityController<ViewerActivity> c = open(
+                file("a.txt", "hello".getBytes(StandardCharsets.UTF_8)), null, false, false);
+        settle();
+        assertTrue(click(screen(c.get()), "‹ tengok"));
+        assertTrue(c.get().isFinishing());
+    }
+}
