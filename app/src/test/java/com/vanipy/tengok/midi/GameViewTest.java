@@ -6,6 +6,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 
 import org.junit.Test;
@@ -897,7 +898,6 @@ public class GameViewTest {
         }
     }
 
-
     @Test public void aBoardTooNarrowToPanIgnoresADragOnAKey() {
         MidiFile m = new MidiFile();
         m.format = 0;
@@ -994,5 +994,60 @@ public class GameViewTest {
         draw(v);
         layout(v, 800, 900);      // same width, new height
         draw(v);
+    }
+
+    @Test public void theKeyLogFollowsTheViewAcrossTheScreen() {
+        MidiFile m = song(0, 20, 0.4);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        assertFalse("nothing moved, so the log stands",
+                v.keysDigestChanged(800, 600, 0, 0));
+        assertTrue("a view that slid down the screen re-logs",
+                v.keysDigestChanged(800, 600, 0, 40));
+        assertTrue("a view that slid right re-logs",
+                v.keysDigestChanged(800, 600, 12, 0));
+        v.logKeys(800, 600, 12, 40, 40f);
+        assertFalse("and the log follows it there",
+                v.keysDigestChanged(800, 600, 12, 40));
+    }
+
+
+    @Test public void aSmallPanOnAWideBoardIsStillTheTap() {
+        MidiFile m = wideSong();
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        int slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
+        float x = 400;
+        long t = 18000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_MOVE,
+                x + slop * 1.5f, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 90, MotionEvent.ACTION_UP,
+                x + slop * 1.5f, 590, 0));
+        idle(200);
+        assertEquals("a pan this small is still the tap the player meant", 1, struck.size());
+    }
+
+    @Test public void aSmallPanHeldPastTheTapWindowNeverStrikes() {
+        MidiFile m = wideSong();
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        int slop = ViewConfiguration.get(ctx).getScaledTouchSlop();
+        float x = 400;
+        long t = 19000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_MOVE,
+                x + slop * 1.5f, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 600, MotionEvent.ACTION_UP,
+                x + slop * 1.5f, 590, 0));
+        idle(200);
+        assertTrue("a drag held this long is a look around, not a tap", struck.isEmpty());
     }
 }

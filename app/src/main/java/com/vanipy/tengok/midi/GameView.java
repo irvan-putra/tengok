@@ -480,31 +480,45 @@ public final class GameView extends View {
 
         int[] loc = new int[2];
         getLocationOnScreen(loc);
-        if (w > 0 && (w != keysLoggedW || h != keysLoggedH
-                || loc[0] != keysLoggedX || loc[1] != keysLoggedY
-                || (int) viewportX != keysLoggedVx)) {
-            keysLoggedW = w;
-            keysLoggedH = h;
-            keysLoggedX = loc[0];
-            keysLoggedY = loc[1];
-            keysLoggedVx = (int) viewportX;
-            StringBuilder sb = new StringBuilder("TENGOK-GAME-KEYS");
-            for (int p = loPitch; p <= hiPitch; p++) {
-                RectF kr = keyRect(p);
-                sb.append(' ').append(p).append(':')
-                        .append((int) (loc[0] + kr.left)).append(',')
-                        .append((int) (loc[0] + kr.right)).append(',')
-                        .append((int) (loc[1] + (kr.top + kr.bottom) / 2));
-            }
-            sb.append(" | w=").append(w).append(" h=").append(h)
-                    .append(" loc=").append(loc[0]).append(',').append(loc[1])
-                    .append(" kb=").append(keyboardH())
-                    .append(" lo=").append(loPitch).append(" hi=").append(hiPitch)
-                    .append(" vx=").append((int) viewportX)
-                    .append(" kwd=").append((int) (kw.whiteW
-                            / getResources().getDisplayMetrics().density));
-            Log.i(TAG, sb.toString());
+        if (keysDigestChanged(w, h, loc[0], loc[1])) {
+            logKeys(w, h, loc[0], loc[1], kw.whiteW);
         }
+    }
+
+    /**
+     * Whether the key log is stale for this size, screen position and pan.
+     * The screen position is passed in rather than read here so the check can
+     * be driven from a test, where a view never moves on screen.
+     */
+    boolean keysDigestChanged(int w, int h, int locX, int locY) {
+        return w > 0 && (w != keysLoggedW || h != keysLoggedH
+                || locX != keysLoggedX || locY != keysLoggedY
+                || (int) viewportX != keysLoggedVx);
+    }
+
+    /** Writes the key log for this size, screen position, pan and key width. */
+    void logKeys(int w, int h, int locX, int locY, float whiteW) {
+        keysLoggedW = w;
+        keysLoggedH = h;
+        keysLoggedX = locX;
+        keysLoggedY = locY;
+        keysLoggedVx = (int) viewportX;
+        StringBuilder sb = new StringBuilder("TENGOK-GAME-KEYS");
+        for (int p = loPitch; p <= hiPitch; p++) {
+            RectF kr = keyRect(p);
+            sb.append(' ').append(p).append(':')
+                    .append((int) (locX + kr.left)).append(',')
+                    .append((int) (locX + kr.right)).append(',')
+                    .append((int) (locY + (kr.top + kr.bottom) / 2));
+        }
+        sb.append(" | w=").append(w).append(" h=").append(h)
+                .append(" loc=").append(locX).append(',').append(locY)
+                .append(" kb=").append(keyboardH())
+                .append(" lo=").append(loPitch).append(" hi=").append(hiPitch)
+                .append(" vx=").append((int) viewportX)
+                .append(" kwd=").append((int) (whiteW
+                        / getResources().getDisplayMetrics().density));
+        Log.i(TAG, sb.toString());
     }
 
     @Override
