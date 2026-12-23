@@ -186,6 +186,69 @@ public class PdfPanelTest {
         panel.release();
     }
 
+    @Test public void aPostedResultIsDroppedWhenANewerPageWasAskedFor() throws Exception {
+        // hold the main looper so the posted result cannot be delivered inside
+        // runAll(); the order of delivery is the point of this test
+        org.robolectric.shadows.ShadowLooper.pauseMainLooper();
+        FakeRenderer.pages = 3;
+        HeldExecutor held = new HeldExecutor();
+        PdfPanel panel = new PdfPanel(held);
+        View root = panel.build(ctx, onDisk());
+        held.runAll();          // page 1 renders and posts its result, not yet delivered
+        Button next = find(root, Button.class, "Next");
+        assertNotNull(next);
+        next.performClick();    // a newer render takes the token before the post is let through
+        settle();               // the posted page-1 result must now be dropped
+        assertNotNull(find(root, TextView.class, "Page 2 of 3"));
+        held.runAll();
+        settle();
+        assertNotNull(find(root, TextView.class, "Page 2 of 3"));
+        panel.release();
+    }
+
+    @Test public void aStaleRenderIsDroppedWhenANewerOneWasAskedFor() throws Exception {
+        FakeRenderer.pages = 3;
+        HeldExecutor held = new HeldExecutor();
+        PdfPanel panel = new PdfPanel(held);
+        View root = panel.build(ctx, onDisk());
+        Button next = find(root, Button.class, "Next");
+        assertNotNull(next);
+        next.performClick();
+        held.runAll();
+        settle();
+        assertNotNull("the newer page wins",
+                find(root, TextView.class, "Page 2 of 3"));
+        panel.release();
+    }
+
+    @Test public void aCallbackThatLandsAfterReleaseIsDropped() throws Exception {
+        org.robolectric.shadows.ShadowLooper.pauseMainLooper();
+        FakeRenderer.pages = 2;
+        HeldExecutor held = new HeldExecutor();
+        PdfPanel panel = new PdfPanel(held);
+        View root = panel.build(ctx, onDisk());
+        held.runAll();          // the render runs and posts its result to the view
+        panel.release();        // released before the posted callback is let through
+        settle();               // now the callback runs and must do nothing
+        TextView label = find(root, TextView.class, "Page 1 of 2");
+        assertNotNull("the panel still shows what it had", label);
+        panel.release();
+    }
+
+    @Test public void aSecondPageReplacesTheBitmapItShowed() throws Exception {
+        FakeRenderer.pages = 2;
+        PdfPanel panel = new PdfPanel();
+        View root = panel.build(ctx, onDisk());
+        settle();
+        Button next = find(root, Button.class, "Next");
+        assertNotNull(next);
+        next.performClick();
+        settle();
+        assertNotNull("the second page is drawn over the first",
+                find(root, TextView.class, "Page 2 of 2"));
+        panel.release();
+    }
+
     @Test public void aPdfWithPagesShowsTheFirstOne() throws Exception {
         FakeRenderer.pages = 3;
         PdfPanel panel = new PdfPanel();

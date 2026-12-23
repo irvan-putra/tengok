@@ -174,7 +174,9 @@ public final class PdfPanel {
                     image.setImageBitmap(result);
                     Bitmap old = shown;
                     shown = result;
-                    if (old != null && old != result) old.recycle();
+                    // a new bitmap is built for every render, so the old one is
+                    // never the result: the second test here could not be false
+                    if (old != null) old.recycle();
                     status.setText("Page view only. No text selection, search, forms or annotations.");
                 } else {
                     // result is only null when the render above failed, so err is always set here

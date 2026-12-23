@@ -1,7 +1,7 @@
 {
  "totals": {
-  "instructions": 27334,
-  "branches": 2144,
+  "instructions": 27331,
+  "branches": 2143,
   "functions": 555,
   "lines": 4391
  },
@@ -22,7 +22,7 @@
    "com/vanipy/tengok/Meta.java": 154,
    "com/vanipy/tengok/OfficePanel.java": 160,
    "com/vanipy/tengok/OfficeText.java": 1263,
-   "com/vanipy/tengok/PdfPanel.java": 659,
+   "com/vanipy/tengok/PdfPanel.java": 656,
    "com/vanipy/tengok/Recents.java": 289,
    "com/vanipy/tengok/SafeXml.java": 124,
    "com/vanipy/tengok/Sniffer.java": 767,
@@ -63,7 +63,7 @@
    "com/vanipy/tengok/Meta.java": 12,
    "com/vanipy/tengok/OfficePanel.java": 12,
    "com/vanipy/tengok/OfficeText.java": 157,
-   "com/vanipy/tengok/PdfPanel.java": 32,
+   "com/vanipy/tengok/PdfPanel.java": 31,
    "com/vanipy/tengok/Recents.java": 28,
    "com/vanipy/tengok/SafeXml.java": 10,
    "com/vanipy/tengok/Sniffer.java": 183,
