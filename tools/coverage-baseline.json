@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 28166,
-  "branches": 2228,
-  "functions": 574,
-  "lines": 4519
+  "instructions": 28182,
+  "branches": 2233,
+  "functions": 575,
+  "lines": 4526
  },
  "files": {
   "instructions": {
@@ -35,7 +35,7 @@
    "com/vanipy/tengok/ViewerActivity.java": 1377,
    "com/vanipy/tengok/ZipIndex.java": 640,
    "com/vanipy/tengok/midi/CameraPlan.java": 657,
-   "com/vanipy/tengok/midi/GameController.java": 1463,
+   "com/vanipy/tengok/midi/GameController.java": 1479,
    "com/vanipy/tengok/midi/GameRank.java": 45,
    "com/vanipy/tengok/midi/GameScoring.java": 492,
    "com/vanipy/tengok/midi/GameView.java": 1920,
@@ -75,7 +75,7 @@
    "com/vanipy/tengok/ViewerActivity.java": 86,
    "com/vanipy/tengok/ZipIndex.java": 63,
    "com/vanipy/tengok/midi/CameraPlan.java": 44,
-   "com/vanipy/tengok/midi/GameController.java": 110,
+   "com/vanipy/tengok/midi/GameController.java": 114,
    "com/vanipy/tengok/midi/GameRank.java": 12,
    "com/vanipy/tengok/midi/GameScoring.java": 72,
    "com/vanipy/tengok/midi/GameView.java": 135,
@@ -86,7 +86,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 84,
    "com/vanipy/tengok/midi/MidiWriter.java": 28,
    "com/vanipy/tengok/midi/PianoRollView.java": 22,
-   "com/vanipy/tengok/midi/TonePlayer.java": 5
+   "com/vanipy/tengok/midi/TonePlayer.java": 6
   },
   "functions": {
    "com/vanipy/tengok/AudioPanel.java": 13,
@@ -117,7 +117,7 @@
    "com/vanipy/tengok/ViewerActivity.java": 30,
    "com/vanipy/tengok/ZipIndex.java": 6,
    "com/vanipy/tengok/midi/CameraPlan.java": 13,
-   "com/vanipy/tengok/midi/GameController.java": 35,
+   "com/vanipy/tengok/midi/GameController.java": 36,
    "com/vanipy/tengok/midi/GameRank.java": 2,
    "com/vanipy/tengok/midi/GameScoring.java": 24,
    "com/vanipy/tengok/midi/GameView.java": 31,
@@ -159,7 +159,7 @@
    "com/vanipy/tengok/ViewerActivity.java": 299,
    "com/vanipy/tengok/ZipIndex.java": 69,
    "com/vanipy/tengok/midi/CameraPlan.java": 105,
-   "com/vanipy/tengok/midi/GameController.java": 260,
+   "com/vanipy/tengok/midi/GameController.java": 267,
    "com/vanipy/tengok/midi/GameRank.java": 9,
    "com/vanipy/tengok/midi/GameScoring.java": 87,
    "com/vanipy/tengok/midi/GameView.java": 310,

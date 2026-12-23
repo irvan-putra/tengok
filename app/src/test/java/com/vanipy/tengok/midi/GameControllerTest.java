@@ -614,4 +614,82 @@ public class GameControllerTest {
         settle(40);
         assertNull("the round let go", find(c.view(), TextView.class, "done!"));
     }
+
+    @Test public void turningWaitModeOffWhileFrozenResumesTheRound() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 6, 1.0), 0, null);
+        c.start();
+        settle(60);
+        Button wait = find(c.view(), Button.class, "wait for me: off");
+        wait.performClick();
+        find(c.view(), Button.class, "play").performClick();
+        settle(400);                     // frozen, waiting for the player
+        TextView clock = find(c.view(), TextView.class, " / ");
+        assertNotNull(clock);
+        String frozen = clock.getText().toString();
+        wait.performClick();             // "wait for me: off"
+        settle(1600);
+        assertNotEquals("turning wait mode off lets the round move again",
+                frozen, clock.getText().toString());
+        assertNotNull("and the music is running",
+                find(c.view(), Button.class, "pause"));
+        c.release();
+    }
+
+    @Test public void aPlayerThatDropsOutDoesNotTakeTheRoundWithIt() throws Exception {
+        readyTrack(30_000);
+        GameController c = game(song(0, 8, 0.5), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(150);
+        // a real player can drop to idle under the round (an audio focus loss,
+        // a codec error); every call on it then throws IllegalStateException
+        java.lang.reflect.Field f = GameController.class.getDeclaredField("backing");
+        f.setAccessible(true);
+        android.media.MediaPlayer backing = (android.media.MediaPlayer) f.get(c);
+        assertNotNull(backing);
+        // a real player throws on every call once it drops to idle
+        org.robolectric.Shadows.shadowOf(backing).setInvalidStateBehavior(
+                org.robolectric.shadows.ShadowMediaPlayer.InvalidStateBehavior.EMULATE);
+        backing.reset();
+        play.performClick();             // start/pause on a player that is gone
+        settle(120);
+        play.performClick();
+        settle(120);
+        layOut(c.view());
+        SeekBar timeline = seekBar(c.view());
+        assertNotNull(timeline);
+        timeline.setProgress(900);
+        float x = timeline.getX() + 300, y = timeline.getY() + timeline.getHeight() / 2f;
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0);
+        timeline.dispatchTouchEvent(down);
+        MotionEvent up = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0);
+        timeline.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
+        settle(120);
+        assertNotNull("the round is still standing", find(c.view(), TextView.class, "perfect"));
+        c.release();
+    }
+
+    @Test public void aFrozenRoundWhosePlayerVanishedStillLetsGo() throws Exception {
+        readyTrack(30_000);
+        GameController c = game(song(0, 6, 1.0), 0, null);
+        c.start();
+        settle(60);
+        Button wait = find(c.view(), Button.class, "wait for me: off");
+        wait.performClick();
+        find(c.view(), Button.class, "play").performClick();
+        settle(400);
+        java.lang.reflect.Field f = GameController.class.getDeclaredField("backing");
+        f.setAccessible(true);
+        ((android.media.MediaPlayer) f.get(c)).reset();
+        wait.performClick();
+        settle(120);
+        assertNotNull("the round is still standing", find(c.view(), TextView.class, "perfect"));
+        c.release();
+    }
 }

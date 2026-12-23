@@ -286,6 +286,21 @@ public final class GameController {
     private void toggleWait() {
         waitMode = !waitMode;
         waitButton.setText(waitMode ? "wait for me: on" : "wait for me: off");
+        if (!waitMode && waiting) {
+            // leaving wait mode releases a frozen round instead of stranding it
+            waiting = false;
+            resumeBacking();
+        }
+    }
+
+    /** Starts the music again, or leaves the round alone if the player refuses. */
+    private void resumeBacking() {
+        if (backing == null) return;
+        try {
+            backing.start();
+            playPause.setText("pause");
+        } catch (IllegalStateException ignored) {
+        }
     }
 
     private void onStrike(int pitch, long delayMs) {
@@ -307,11 +322,9 @@ public final class GameController {
         int grade = scoring.strike(pitch, now);
         gameView.showStrikeGrade(pitch, grade);
         Log.i(TAG, "TENGOK-GAME-STRIKE pitch=" + pitch + " grade=" + grade + " ms=" + (int) now);
-        if (waiting && waitMode) {
+        if (waiting) {
             waiting = false;
-            if (backing != null) {
-                try { backing.start(); } catch (IllegalStateException ignored) { }
-            }
+            resumeBacking();
         }
         updateScoreLine();
     }
