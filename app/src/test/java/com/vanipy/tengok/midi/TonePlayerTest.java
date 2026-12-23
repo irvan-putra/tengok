@@ -72,8 +72,9 @@ public class TonePlayerTest {
         TonePlayer p = new TonePlayer(q);
         p.strike(60, 100);
         assertEquals("the tone is waiting", 1, q.queued.size());
+        Runnable queued = q.queued.get(0);   // the release drops the queue, not this handle
         p.release();
-        q.runAll();     // it runs after the release and stops at once
+        queued.run();   // it runs after the release and stops at once
     }
 
     /** Records what the tone did to it. */
