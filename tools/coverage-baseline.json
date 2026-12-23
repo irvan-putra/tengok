@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 27445,
-  "branches": 2160,
+  "instructions": 27531,
+  "branches": 2174,
   "functions": 560,
-  "lines": 4413
+  "lines": 4426
  },
  "files": {
   "instructions": {
@@ -35,7 +35,7 @@
    "com/vanipy/tengok/ViewerActivity.java": 1377,
    "com/vanipy/tengok/ZipIndex.java": 640,
    "com/vanipy/tengok/midi/CameraPlan.java": 657,
-   "com/vanipy/tengok/midi/GameController.java": 1134,
+   "com/vanipy/tengok/midi/GameController.java": 1208,
    "com/vanipy/tengok/midi/GameRank.java": 45,
    "com/vanipy/tengok/midi/GameScoring.java": 492,
    "com/vanipy/tengok/midi/GameView.java": 1540,
@@ -46,7 +46,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 1205,
    "com/vanipy/tengok/midi/MidiWriter.java": 574,
    "com/vanipy/tengok/midi/PianoRollView.java": 507,
-   "com/vanipy/tengok/midi/TonePlayer.java": 139
+   "com/vanipy/tengok/midi/TonePlayer.java": 151
   },
   "branches": {
    "com/vanipy/tengok/AudioPanel.java": 17,
@@ -75,7 +75,7 @@
    "com/vanipy/tengok/ViewerActivity.java": 86,
    "com/vanipy/tengok/ZipIndex.java": 63,
    "com/vanipy/tengok/midi/CameraPlan.java": 44,
-   "com/vanipy/tengok/midi/GameController.java": 61,
+   "com/vanipy/tengok/midi/GameController.java": 75,
    "com/vanipy/tengok/midi/GameRank.java": 12,
    "com/vanipy/tengok/midi/GameScoring.java": 72,
    "com/vanipy/tengok/midi/GameView.java": 116,
@@ -159,7 +159,7 @@
    "com/vanipy/tengok/ViewerActivity.java": 299,
    "com/vanipy/tengok/ZipIndex.java": 69,
    "com/vanipy/tengok/midi/CameraPlan.java": 105,
-   "com/vanipy/tengok/midi/GameController.java": 201,
+   "com/vanipy/tengok/midi/GameController.java": 210,
    "com/vanipy/tengok/midi/GameRank.java": 9,
    "com/vanipy/tengok/midi/GameScoring.java": 87,
    "com/vanipy/tengok/midi/GameView.java": 267,
@@ -170,7 +170,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 204,
    "com/vanipy/tengok/midi/MidiWriter.java": 62,
    "com/vanipy/tengok/midi/PianoRollView.java": 74,
-   "com/vanipy/tengok/midi/TonePlayer.java": 37
+   "com/vanipy/tengok/midi/TonePlayer.java": 41
   }
  }
 }

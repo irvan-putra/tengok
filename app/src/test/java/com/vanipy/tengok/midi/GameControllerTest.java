@@ -187,4 +187,42 @@ public class GameControllerTest {
         assertEquals("and back to play when paused", "play", play.getText().toString());
         c.release();
     }
+
+    @Test public void waitModeHoldsTheClockAtTheNextNote() {
+        java.io.File backing = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(backing.getAbsolutePath()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(30_000, 0));
+        GameController c = game(song(0, 4, 1.0), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "wait for me: off").performClick();
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(400);
+        assertEquals("the clock stops at the first note instead of running past it",
+                "play", play.getText().toString());
+        play.performClick();
+        settle(80);
+        // the note is still pending, so the clock freezes at it again - wait
+        // mode's whole point - but the resume itself must have run
+        boolean waited = false;
+        for (org.robolectric.shadows.ShadowLog.LogItem item : org.robolectric.shadows.ShadowLog.getLogs()) {
+            if (item.msg != null && item.msg.startsWith("TENGOK-GAME-WAIT")) waited = true;
+        }
+        assertTrue("the clock froze at a pending note", waited);
+        assertEquals("play", play.getText().toString());
+        c.release();
+    }
+
+    @Test
+    @Config(sdk = 30)
+    public void theDebugChordReceiverAlsoRegistersBeforeAndroid13() {
+        GameController c = game(song(0, 4, 1.0), 0, null);
+        c.start();
+        settle(50);
+        assertNotNull("the round still opens on an older Android",
+                find(c.view(), Button.class, "play"));
+        c.release();
+    }
 }
