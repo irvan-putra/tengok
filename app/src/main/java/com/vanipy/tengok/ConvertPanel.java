@@ -113,6 +113,11 @@ public class ConvertPanel {
                 convertWithTransformer(t, dest);
                 break;
             default:
+                // A kind with no targets never gets a button, so no destination
+                // can be pending for it today. This arm stays anyway: it is the
+                // guard for a kind nobody has enumerated yet, and a new target
+                // added without a handler here should say so rather than fail
+                // silently. It is uncovered, and that is recorded, not hidden.
                 say("This file has no conversions.");
         }
     }
@@ -135,8 +140,13 @@ public class ConvertPanel {
         }
     }
 
+    /** Decodes the image to write; a test can hand in one that cannot be encoded. */
+    ImagePanel.Decoded decodeImage() throws IOException {
+        return ImagePanel.decode(source, Integer.MAX_VALUE);
+    }
+
     private void writeImage(Convert.Target t, OutputStream out) throws IOException {
-        ImagePanel.Decoded d = ImagePanel.decode(source, Integer.MAX_VALUE);
+        ImagePanel.Decoded d = decodeImage();
         Bitmap bmp = d.bitmap;
         Bitmap.CompressFormat fmt;
         int quality = 100;
@@ -160,9 +170,14 @@ public class ConvertPanel {
             default:
                 fmt = Bitmap.CompressFormat.PNG;
         }
-        if (!bmp.compress(fmt, quality, out)) {
+        if (!encode(bmp, fmt, quality, out)) {
             throw new IOException("the " + t.id + " encoder refused the image");
         }
+    }
+
+    /** Writes the bitmap in the chosen format; a test can stand in a refusal. */
+    boolean encode(Bitmap bmp, Bitmap.CompressFormat fmt, int quality, OutputStream out) {
+        return bmp.compress(fmt, quality, out);
     }
 
     /**
@@ -176,7 +191,7 @@ public class ConvertPanel {
         //noinspection ResultOfMethodCallIgnored
         tmpOut.delete();
         transformer = new Transformer.Builder(host)
-                .addListener(exportListener(t, dest))
+                .addListener(exportListener(t, dest, tmpOut))
                 .build();
         Uri in = source.uri() != null ? source.uri() : Uri.fromFile(source.localFile());
         transformer.start(new EditedMediaItem.Builder(MediaItem.fromUri(in)).build(),
@@ -185,11 +200,11 @@ public class ConvertPanel {
     }
 
     /** What a finished or failed export does; a test can drive both callbacks. */
-    Transformer.Listener exportListener(Convert.Target t, Uri dest) {
+    Transformer.Listener exportListener(Convert.Target t, Uri dest, File out) {
         return new Transformer.Listener() {
             @Override
             public void onCompleted(Composition composition, ExportResult result) {
-                copyTmpTo(tmpOut, t, dest);
+                copyTmpTo(out, t, dest);
             }
 
             @Override
@@ -203,13 +218,17 @@ public class ConvertPanel {
 
     private final ProgressHolder progressHolder = new ProgressHolder();
 
-    private void pollProgress() {
+    void pollProgress() {
         if (transformer == null) return;
-        int state = transformer.getProgress(progressHolder);
-        if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
-            say("Converting... " + progressHolder.progress + "%");
-        }
+        reportProgress(transformer.getProgress(progressHolder), progressHolder.progress);
         handler.postDelayed(this::pollProgress, 500);
+    }
+
+    /** Says how far the export has got, when the engine has a figure to give. */
+    void reportProgress(int state, int percent) {
+        if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+            say("Converting... " + percent + "%");
+        }
     }
 
     /** Copies a finished export out to the picked destination. */

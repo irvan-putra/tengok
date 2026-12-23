@@ -427,4 +427,105 @@ public class ConvertPanelTest {
                 statusOf(card).getText().toString().startsWith("Could not copy the result out:"));
     }
 
+
+    @Test public void aHeadThatIsNotAGifAtAllIsNotCalledOne() {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] notG = "XIF89a".getBytes(StandardCharsets.US_ASCII);
+        View cardA = new ConvertPanel(host, new Source.BytesSource("a.gif", notG),
+                Sniffer.Kind.IMAGE, notG).build();
+        assertNull(find(cardA, TextView.class, "only the first frame is converted"));
+        byte[] notI = "GXF89a".getBytes(StandardCharsets.US_ASCII);
+        View cardB = new ConvertPanel(host, new Source.BytesSource("b.gif", notI),
+                Sniffer.Kind.IMAGE, notI).build();
+        assertNull(find(cardB, TextView.class, "only the first frame is converted"));
+    }
+
+    @Test public void aFinishedExportIsCopiedOutAndAFailedOneSaysWhy() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] data = new byte[] {1, 2, 3};
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("clip.m4a", data),
+                Sniffer.Kind.AUDIO, data);
+        View card = panel.build();
+        Convert.Target target = Convert.targetsFor(Sniffer.Kind.AUDIO).get(0);
+        java.io.File tmp = new java.io.File(host.getCacheDir(), "convert-out." + target.ext);
+        java.nio.file.Files.write(tmp.toPath(), "done".getBytes(StandardCharsets.UTF_8));
+        Uri dest = Uri.parse("content://test/documents/listener-copy");
+        ByteArrayOutputStream written = new ByteArrayOutputStream();
+        Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest, written);
+        panel.exportListener(target, dest, tmp).onCompleted(null, null);
+        settle();
+        assertEquals("done", new String(written.toByteArray(), StandardCharsets.UTF_8));
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().startsWith("Saved "));
+        panel.exportListener(target, dest, tmp).onError(null, null,
+                androidx.media3.transformer.ExportException.createForUnexpected(
+                        new IllegalStateException("the codec refused the file")));
+        settle();
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().startsWith("Could not convert: "));
+    }
+
+    @Test public void aPollWithNoExportRunningSaysNothing() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        byte[] data = new byte[] {1, 2, 3};
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("clip.m4a", data),
+                Sniffer.Kind.AUDIO, data);
+        View card = panel.build();
+        panel.pollProgress();
+        settle();
+        assertEquals("", statusOf(card).getText().toString().trim());
+        panel.reportProgress(androidx.media3.transformer.Transformer.PROGRESS_STATE_UNAVAILABLE, 0);
+        settle();
+        assertEquals("", statusOf(card).getText().toString().trim());
+        panel.reportProgress(androidx.media3.transformer.Transformer.PROGRESS_STATE_AVAILABLE, 42);
+        settle();
+        assertEquals("Converting... 42%", statusOf(card).getText().toString());
+    }
+
+    @Test public void anImageWithNoHeadAtAllIsNotCalledAGif() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        View card = new ConvertPanel(host, new Source.BytesSource("photo.png", png(4, 4)),
+                Sniffer.Kind.IMAGE, null).build();
+        assertNull(find(card, TextView.class, "only the first frame is converted"));
+    }
+
+    @Test public void anImageTooBigForThisPhoneSaysSo() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("huge.png", png(4, 4)),
+                Sniffer.Kind.IMAGE, png(4, 4)) {
+            @Override ImagePanel.Decoded decodeImage() {
+                throw new OutOfMemoryError("no room");
+            }
+        };
+        View card = panel.build();
+        find(card, Button.class, "Save as PNG image").performClick();
+        Uri dest = Uri.parse("content://test/documents/huge-out");
+        Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest,
+                new ByteArrayOutputStream());
+        panel.onDestination(ConvertPanel.REQ_CREATE, Activity.RESULT_OK, result(dest));
+        settle();
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().contains("too large"));
+    }
+
+    @Test public void anImageTheEncoderRefusesSaysSo() throws Exception {
+        Activity host = Robolectric.buildActivity(Activity.class).setup().get();
+        ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("odd.png", png(4, 4)),
+                Sniffer.Kind.IMAGE, png(4, 4)) {
+            @Override boolean encode(android.graphics.Bitmap bmp,
+                                     android.graphics.Bitmap.CompressFormat fmt,
+                                     int quality, java.io.OutputStream out) {
+                return false;
+            }
+        };
+        View card = panel.build();
+        find(card, Button.class, "Save as PNG image").performClick();
+        Uri dest = Uri.parse("content://test/documents/odd-out");
+        Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest,
+                new ByteArrayOutputStream());
+        panel.onDestination(ConvertPanel.REQ_CREATE, Activity.RESULT_OK, result(dest));
+        settle();
+        assertTrue(statusOf(card).getText().toString(),
+                statusOf(card).getText().toString().contains("encoder refused"));
+    }
 }
