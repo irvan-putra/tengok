@@ -108,6 +108,16 @@ public class SvgPanelTest {
         assertNotNull(find(root, TextView.class, "100 × 100"));
     }
 
+    @Test public void aDrawingNestedPastTheDepthLimitSaysItStopped() {
+        StringBuilder doc = new StringBuilder("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>");
+        for (int i = 0; i < 80; i++) doc.append("<g>");
+        doc.append("<rect x='0' y='0' width='1' height='1' fill='#000000'/>");
+        for (int i = 0; i < 80; i++) doc.append("</g>");
+        doc.append("</svg>");
+        View root = SvgPanel.build(ctx, svg(doc.toString()));
+        assertNotNull(find(root, TextView.class, "stopped at the safety limit"));
+    }
+
     @Test public void aFileItCannotReadSaysSo() {
         Source broken = new Source() {
             @Override public java.io.InputStream open() throws IOException {
