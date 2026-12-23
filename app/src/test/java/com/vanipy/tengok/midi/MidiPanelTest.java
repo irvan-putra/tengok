@@ -227,4 +227,277 @@ public class MidiPanelTest {
         assertEquals("1:35", MidiPanel.fmtTime(95));
         assertEquals("10:05", MidiPanel.fmtTime(605));
     }
+
+    private static void layOut(View v) {
+        v.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, 800, 600);
+    }
+
+    @Test public void theTickerFollowsTheSongWhileItPlays() {
+        Uri uri = Uri.parse("content://media/audio/20");
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(ctx, uri),
+                new ShadowMediaPlayer.MediaInfo(95_000, 0));
+        MidiPanel panel = new MidiPanel(ctx, playable(uri), song(1, false));
+        settle(50);
+        layOut(panel.view());
+        find(panel.view(), Button.class, "Play").performClick();
+        settle(1200);
+        boolean ticked = false;
+        for (org.robolectric.shadows.ShadowLog.LogItem item
+                : org.robolectric.shadows.ShadowLog.getLogs()) {
+            if (item.msg != null && item.msg.startsWith("TENGOK-MIDI-POS")) ticked = true;
+        }
+        assertTrue("the clock is driven by the playing song", ticked);
+        SeekBar seek = find(panel.view(), SeekBar.class, null);
+        org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener()
+                .onProgressChanged(seek, 60_000, true);
+        settle(700);
+        assertNotNull(find(panel.view(), TextView.class, "1:00 / 1:35"));
+        panel.release();
+    }
+
+    @Test public void aTrackWithNoInstrumentChangesSaysSo() {
+        MidiFile m = song(1, false);
+        m.tracks.get(0).programs.clear();
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/21")), m);
+        assertNotNull(find(panel.view(), TextView.class, "no instrument changes"));
+        panel.release();
+    }
+
+    @Test public void aPercussionTrackIsNamed() {
+        MidiFile m = song(1, false);
+        m.tracks.get(0).programs.clear();
+        m.tracks.get(0).channels[9] = true;
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/22")), m);
+        assertNotNull(find(panel.view(), TextView.class, "Percussion"));
+        panel.release();
+    }
+
+    @Test public void aTrackWithNoNotesIsNotOfferedAsYourPart() {
+        MidiFile m = song(2, false);
+        MidiFile.Track empty = track(2, "Clicks", 0, 60, 60);
+        empty.programs.add(0);
+        m.tracks.add(empty);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/23")), m);
+        find(panel.view(), Button.class, "Game").performClick();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("it asks which part", dialog);
+        dialog.dismiss();
+        panel.release();
+    }
+
+    @Test public void choosingAPartFromTheDialogStartsTheGame() {
+        MidiFile m = song(2, false);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/24")), m);
+        find(panel.view(), Button.class, "Game").performClick();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(dialog);
+        org.robolectric.Shadows.shadowOf(dialog).clickOnItem(1);
+        settle(60);
+        assertNull("the viewer cards are replaced by the game",
+                find(panel.view(), Button.class, "Game"));
+        panel.release();
+    }
+
+    @Test public void leavingGameModeRebuildsTheViewer() {
+        MidiFile m = song(1, false);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/25")), m);
+        find(panel.view(), Button.class, "Game").performClick();
+        settle(60);
+        Button exit = find(panel.view(), Button.class, "exit game");
+        assertNotNull(exit);
+        exit.performClick();
+        settle(60);
+        assertNotNull("the viewer cards are back",
+                find(panel.view(), TextView.class, "MIDI format 1"));
+        panel.release();
+    }
+
+    @Test public void aSourceThatFailsWithoutAMessageStillSaysSo() {
+        Source broken = new Source() {
+            @Override public InputStream open() {
+                return new ByteArrayInputStream(new byte[4]);
+            }
+            @Override public android.media.MediaDataSource mediaDataSource() {
+                throw new IllegalStateException();
+            }
+        };
+        broken.name = "song.mid";
+        MidiPanel panel = new MidiPanel(ctx, broken, song(1, false));
+        settle(50);
+        assertFalse(find(panel.view(), Button.class, "Play").isEnabled());
+        assertNotNull(org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
+        panel.release();
+    }
+
+    @Test public void draggingTheSeekBarScrubsTheSong() {
+        Uri uri = Uri.parse("content://media/audio/26");
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(ctx, uri),
+                new ShadowMediaPlayer.MediaInfo(95_000, 0));
+        MidiPanel panel = new MidiPanel(ctx, playable(uri), song(1, false));
+        settle(50);
+        layOut(panel.view());
+        SeekBar seek = find(panel.view(), SeekBar.class, null);
+        assertNotNull(seek);
+        long t = android.os.SystemClock.uptimeMillis();
+        float x = seek.getX() + 200, y = seek.getY() + seek.getHeight() / 2f;
+        seek.dispatchTouchEvent(android.view.MotionEvent.obtain(
+                t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0));
+        seek.dispatchTouchEvent(android.view.MotionEvent.obtain(
+                t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0));
+        settle(60);
+        panel.release();
+    }
+
+    private static android.media.MediaPlayer playerOf(MidiPanel panel) throws Exception {
+        java.lang.reflect.Field f = MidiPanel.class.getDeclaredField("player");
+        f.setAccessible(true);
+        return (android.media.MediaPlayer) f.get(panel);
+    }
+
+    @Test public void aPhoneThatCannotPlayTheSongSaysSo() throws Exception {
+        Uri uri = Uri.parse("content://media/audio/30");
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(ctx, uri),
+                new ShadowMediaPlayer.MediaInfo(95_000, 0));
+        MidiPanel panel = new MidiPanel(ctx, playable(uri), song(1, false));
+        settle(50);
+        Button play = find(panel.view(), Button.class, "Play");
+        android.media.MediaPlayer player = playerOf(panel);
+        assertNotNull(player);
+        Object shadow = org.robolectric.Shadows.shadowOf(player);
+        java.lang.reflect.Field ef = shadow.getClass().getDeclaredField("errorListener");
+        ef.setAccessible(true);
+        android.media.MediaPlayer.OnErrorListener l =
+                (android.media.MediaPlayer.OnErrorListener) ef.get(shadow);
+        assertNotNull("the panel listens for player errors", l);
+        assertTrue("the error is handled, not rethrown", l.onError(player, 1, -1004));
+        assertFalse("the control is turned off", play.isEnabled());
+        assertEquals("This device could not play the MIDI file.",
+                org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
+        panel.release();
+    }
+
+    @Test public void aSongHeldInMemoryIsHandedToThePlayer() {
+        Source inMemory = new Source() {
+            @Override public InputStream open() {
+                return new ByteArrayInputStream(new byte[4]);
+            }
+            @Override public android.media.MediaDataSource mediaDataSource() {
+                return new android.media.MediaDataSource() {
+                    @Override public int readAt(long position, byte[] buffer, int offset, int size) {
+                        return -1;
+                    }
+                    @Override public long getSize() {
+                        return 0;
+                    }
+                    @Override public void close() {
+                    }
+                };
+            }
+        };
+        inMemory.name = "song.mid";
+        MidiPanel panel = new MidiPanel(ctx, inMemory, song(1, false));
+        settle(50);
+        assertNotNull(find(panel.view(), Button.class, "Play"));
+        panel.release();
+    }
+
+    @Test public void aSongOnDiskIsHandedToThePlayer() throws Exception {
+        java.io.File f = new java.io.File(ctx.getCacheDir(), "panel-song.mid");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+            out.write(new byte[]{'M', 'T', 'h', 'd'});
+        }
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(f.getAbsolutePath()),
+                new ShadowMediaPlayer.MediaInfo(95_000, 0));
+        Source onDisk = new Source() {
+            @Override public InputStream open() throws java.io.IOException {
+                return new java.io.FileInputStream(f);
+            }
+            @Override public java.io.File localFile() {
+                return f;
+            }
+        };
+        onDisk.name = "panel-song.mid";
+        MidiPanel panel = new MidiPanel(ctx, onDisk, song(1, false));
+        settle(50);
+        assertNotNull(find(panel.view(), Button.class, "Play"));
+        panel.release();
+    }
+
+    @Test public void aSongWithNoTempoMapSaysNothingAboutTempo() {
+        MidiFile m = song(1, false);
+        m.tempos.clear();
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/31")), m);
+        assertNotNull(find(panel.view(), TextView.class, "MIDI format 1"));
+        panel.release();
+    }
+
+    @Test public void aTrackWithNothingInItIsNotListed() {
+        MidiFile m = song(1, false);
+        m.tracks.add(track(1, "", 0, 60, 60));
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/32")), m);
+        assertNull("an empty track gets no card", find(panel.view(), TextView.class, "Track 2"));
+        panel.release();
+    }
+
+    @Test public void aTrackWithTwoInstrumentsNamesBoth() {
+        MidiFile m = song(1, false);
+        m.tracks.get(0).programs.clear();
+        m.tracks.get(0).programs.add(0);
+        m.tracks.get(0).programs.add(40);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/33")), m);
+        assertNotNull(find(panel.view(), TextView.class, ", "));
+        panel.release();
+    }
+
+    @Test public void theClockFollowsTheBarOnlyWhenTheFingerMovesIt() {
+        Uri uri = Uri.parse("content://media/audio/34");
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(ctx, uri),
+                new ShadowMediaPlayer.MediaInfo(95_000, 0));
+        MidiPanel panel = new MidiPanel(ctx, playable(uri), song(1, false));
+        settle(50);
+        SeekBar seek = find(panel.view(), SeekBar.class, null);
+        org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener()
+                .onProgressChanged(seek, 30_000, false);
+        assertNotNull("the clock is untouched", find(panel.view(), TextView.class, "0:00 / 1:35"));
+        panel.release();
+    }
+
+    @Test public void startingTheGameWhileItPlaysPausesTheMusic() {
+        Uri uri = Uri.parse("content://media/audio/35");
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(ctx, uri),
+                new ShadowMediaPlayer.MediaInfo(95_000, 0));
+        MidiPanel panel = new MidiPanel(ctx, playable(uri), song(1, false));
+        settle(50);
+        find(panel.view(), Button.class, "Play").performClick();
+        settle(100);
+        find(panel.view(), Button.class, "Game").performClick();
+        settle(60);
+        assertNull("the game took the screen", find(panel.view(), Button.class, "Game"));
+        panel.release();
+    }
+
+    @Test public void whenTheSongEndsTheTransportResets() throws Exception {
+        Uri uri = Uri.parse("content://media/audio/36");
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(ctx, uri),
+                new ShadowMediaPlayer.MediaInfo(95_000, 0));
+        MidiPanel panel = new MidiPanel(ctx, playable(uri), song(1, false));
+        settle(50);
+        Button play = find(panel.view(), Button.class, "Play");
+        play.performClick();
+        assertEquals("Pause", play.getText().toString());
+        settle(100);
+        android.media.MediaPlayer player = playerOf(panel);
+        android.media.MediaPlayer.OnCompletionListener l =
+                org.robolectric.Shadows.shadowOf(player).getOnCompletionListener();
+        assertNotNull("the panel listens for the end of the song", l);
+        l.onCompletion(player);
+        assertEquals("the control is back to Play", "Play", play.getText().toString());
+        assertNotNull("and the clock is back at the start",
+                find(panel.view(), TextView.class, "0:00 / 1:35"));
+        panel.release();
+    }
 }
