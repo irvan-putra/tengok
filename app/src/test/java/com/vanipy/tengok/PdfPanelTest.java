@@ -194,6 +194,11 @@ public class PdfPanelTest {
         HeldExecutor held = new HeldExecutor();
         PdfPanel panel = new PdfPanel(held);
         View root = panel.build(ctx, onDisk());
+        // a view that was never attached to a window parks its posts in a run
+        // queue nothing drains, so put it in a real window first
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        host.setContentView(root);
         held.runAll();          // page 1 renders and posts its result, not yet delivered
         Button next = find(root, Button.class, "Next");
         assertNotNull(next);
