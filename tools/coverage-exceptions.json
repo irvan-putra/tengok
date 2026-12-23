@@ -25,6 +25,20 @@
     401
    ],
    "reason": "showError's cause == null branches: every caller passes the exception it caught, so the null shape is the contract for a future caller with nothing to pass rather than a path a user reaches."
+  },
+  {
+   "file": "com/vanipy/tengok/midi/GameController.java",
+   "lines": [
+    237
+   ],
+   "reason": "the debug chord receiver checks gameView != null before injecting a chord. gameView is final and assigned in the constructor, so the null side cannot happen; the check guards the day the view becomes optional."
+  },
+  {
+   "file": "com/vanipy/tengok/midi/GameController.java",
+   "lines": [
+    429
+   ],
+   "reason": "updateScoreLine returns when scoring == null. scoring is assigned by setupRound, and every call site (prepare, the wait-mode freeze, a strike) runs after it, so the null side cannot happen; it guards a score line drawn before a round exists."
   }
  ]
 }
