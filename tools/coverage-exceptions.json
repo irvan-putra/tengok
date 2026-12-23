@@ -4,51 +4,6 @@
   {
    "file": "com/vanipy/tengok/ViewerActivity.java",
    "lines": [
-    150,
-    151,
-    152
-   ],
-   "reason": "showKind cancels a running conversion before it replaces the panel. No in-app route reaches showKind from a screen that has a convert card: the hex link only exists on error screens, and the ZIP and Office routes never build a convert card."
-  },
-  {
-   "file": "com/vanipy/tengok/ViewerActivity.java",
-   "lines": [
-    198,
-    199
-   ],
-   "reason": "addWithConvert falls back to the panel alone when ConvertPanel.build returns null. Convert.targetsFor returns targets for every kind that reaches addWithConvert, so build cannot return null today; the fallback is the contract for the day one of them stops having targets."
-  },
-  {
-   "file": "com/vanipy/tengok/ViewerActivity.java",
-   "lines": [
-    395,
-    397,
-    401
-   ],
-   "reason": "showError's cause == null branches: every caller passes the exception it caught, so the null shape is the contract for a future caller with nothing to pass rather than a path a user reaches."
-  },
-  {
-   "file": "com/vanipy/tengok/ViewerActivity.java",
-   "lines": [
-    341,
-    362
-   ],
-   "reason": "the head read on an expanded archive entry cannot fail: that source is a BytesSource over an array already in memory, so its head() has no IOException to throw. Both catches guard the day an entry is streamed instead of buffered."
-  },
-  {
-   "file": "com/vanipy/tengok/ViewerActivity.java",
-   "lines": [
-    261,
-    269,
-    284,
-    335,
-    349
-   ],
-   "reason": "the late-landing guards' `source != current` and remaining `kind != ...` operands: the source only changes when the activity opens an archive entry, and that is only reachable from the ZIP screen, so an Office read can never see a different source and a ZIP read can only do so by the screen being replaced first. The isFinishing and isDestroyed sides, and the kind-changed sides, are all tested."
-  },
-  {
-   "file": "com/vanipy/tengok/ViewerActivity.java",
-   "lines": [
     128
    ],
    "reason": "the open-failure branch for a FileNotFoundException whose message is not \"No content provider\". Robolectric's content resolver answers an unregistered Uri with UnsupportedOperationException from a placeholder stream rather than FileNotFoundException, and a registered stream supplier cannot throw a checked exception, so the message cannot be shaped from a test."
