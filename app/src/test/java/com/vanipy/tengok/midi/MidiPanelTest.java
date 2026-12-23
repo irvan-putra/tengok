@@ -613,4 +613,66 @@ public class MidiPanelTest {
         panel.ticker.run();
         assertNotNull(view);
     }
+
+    @Test public void aSongWithNoKeySignatureAndOneNoteSaysSoPlainly() {
+        MidiFile m = song(1, false);
+        m.keySig = "";
+        m.notes.clear();
+        m.notes.add(note(0, 60, 0, 1));
+        m.tracks.get(0).noteCount = 1;
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/20")), m);
+        View view = panel.view();
+        assertNotNull(find(view, TextView.class, "1 note"));
+        panel.release();
+    }
+
+    @Test public void aTrackWithNothingInItIsSkipped() {
+        MidiFile m = song(1, false);
+        m.tracks.add(track(1, "", 0, 0, 0));
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/21")), m);
+        View view = panel.view();
+        assertNull("an empty track gets no card", find(view, TextView.class, "Track 2"));
+        panel.release();
+    }
+
+    @Test public void aFileSourceAndAMemorySourceAreBothPrepared() {
+        java.io.File file = new java.io.File(ctx.getCacheDir(), "song.mid");
+        try { java.nio.file.Files.write(file.toPath(), new byte[] {1, 2, 3}); } catch (Exception ignored) { }
+        MidiPanel fromFile = new MidiPanel(ctx, new Source.FileSource(file), song(1, false));
+        assertNotNull(fromFile.view());
+        fromFile.release();
+        MidiPanel fromMemory = new MidiPanel(ctx,
+                new Source.BytesSource("song.mid", new byte[] {1, 2, 3}), song(1, false));
+        assertNotNull(fromMemory.view());
+        fromMemory.release();
+    }
+
+    @Test public void theGamePausesAPlayingTrackFirst() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/22")),
+                song(1, false), player);
+        View view = panel.view();
+        panel.preparedListener().onPrepared(player);
+        player.playing = true;
+        Button game = find(view, Button.class, "Game");
+        assertNotNull(game);
+        game.performClick();
+        settle(50);
+        assertFalse("the transport stops when the game takes over", player.playing);
+        panel.release();
+    }
+
+    @Test public void theCursorIsOnlyFollowedWhenThereIsOne() {
+        MidiFile m = song(1, false);
+        m.notes.clear();
+        m.tracks.get(0).noteCount = 0;
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/23")), m, player);
+        View view = panel.view();
+        panel.preparedListener().onPrepared(player);
+        player.playing = true;
+        panel.ticker.run();
+        assertNotNull(view);
+        panel.release();
+    }
 }
