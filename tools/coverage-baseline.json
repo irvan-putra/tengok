@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 24975,
+  "instructions": 24987,
   "branches": 2030,
   "functions": 509,
-  "lines": 3995
+  "lines": 3999
  },
  "files": {
   "instructions": {
@@ -43,7 +43,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 1205,
    "com/vanipy/tengok/midi/MidiWriter.java": 574,
    "com/vanipy/tengok/midi/PianoRollView.java": 507,
-   "com/vanipy/tengok/midi/TonePlayer.java": 139
+   "com/vanipy/tengok/midi/TonePlayer.java": 151
   },
   "branches": {
    "com/vanipy/tengok/AudioPanel.java": 16,
@@ -159,7 +159,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 204,
    "com/vanipy/tengok/midi/MidiWriter.java": 62,
    "com/vanipy/tengok/midi/PianoRollView.java": 74,
-   "com/vanipy/tengok/midi/TonePlayer.java": 37
+   "com/vanipy/tengok/midi/TonePlayer.java": 41
   }
  }
 }
