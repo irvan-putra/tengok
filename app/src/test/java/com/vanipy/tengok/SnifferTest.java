@@ -237,4 +237,21 @@ public class SnifferTest {
         assertFalse(Sniffer.looksLikeText(new byte[0]));
         assertFalse(Sniffer.looksLikeText(bytes('a', 0, 'b')));
     }
+
+    @Test public void everySpellingOfTheMidiMimeIsRecognised() {
+        assertEquals(Sniffer.Kind.MIDI, Sniffer.byMime("audio/midi"));
+        assertEquals(Sniffer.Kind.MIDI, Sniffer.byMime("audio/x-midi"));
+        assertEquals(Sniffer.Kind.MIDI, Sniffer.byMime("audio/mid"));
+        assertEquals(Sniffer.Kind.MIDI, Sniffer.byMime("application/x-midi"));
+        assertNull(Sniffer.byMime(null));
+        assertEquals(Sniffer.Kind.TEXT, Sniffer.byMime("text/plain"));
+    }
+
+    @Test public void anSvgBeforeAnHtmlTagIsStillAnSvg() {
+        assertTrue(Sniffer.headLooksSvg("<svg></svg><html>".getBytes()));
+    }
+
+    @Test public void aHeaderOfOddBytesIsNotText() {
+        assertFalse(Sniffer.looksLikeText(bytes(1, 2, 3, 4)));
+    }
 }

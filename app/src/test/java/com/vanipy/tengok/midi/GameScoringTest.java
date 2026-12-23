@@ -209,4 +209,25 @@ public class GameScoringTest {
         assertEquals(2, s.allNotes().size());
         assertEquals(12000.0, s.noteStartMs(0), 0.001);
     }
+
+    @Test
+    public void aTapBetweenTwoPendingNotesScoresTheNearerOne() {
+        // both notes are inside the window; the second is only compared, and
+        // loses to the one the tap is sitting on
+        GameScoring s = new GameScoring(song(12.0, 12.15), 1);
+        assertEquals(GameScoring.PERFECT, s.strike(60, 12000));
+        assertEquals("the other note is still to come", 1, s.nextPendingIndex());
+    }
+
+    @Test
+    public void aNoteThatStartsBeforeTheSongIsCountedBad() {
+        MidiFile m = song(3.0);
+        MidiFile.Note early = new MidiFile.Note();
+        early.track = 1;
+        early.pitch = 60;
+        early.startSec = -1.0;
+        early.endSec = 0.5;
+        m.notes.add(early);
+        assertEquals(1, new GameScoring(m, 1).badTimeCount());
+    }
 }

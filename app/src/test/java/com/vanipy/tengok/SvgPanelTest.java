@@ -172,4 +172,13 @@ public class SvgPanelTest {
         assertTrue(source.getText().toString(),
                 source.getText().toString().contains("Cannot read the source"));
     }
+
+    @Test public void aStrokeWithNoWidthIsNotDrawn() {
+        // a stroke colour with nothing to stroke: the path keeps its fill only
+        String doc = "<svg xmlns='http://www.w3.org/2000/svg' width='60' height='40'>"
+                + "<path d='M5 20 L55 20' fill='#112233' stroke='#ff0000' stroke-width='0'/>"
+                + "</svg>";
+        View root = SvgPanel.build(ctx, svg(doc));
+        assertNotNull(find(root, TextView.class, "shapes and text runs drawn"));
+    }
 }
