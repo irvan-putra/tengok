@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 29809,
-  "branches": 2619,
+  "instructions": 29823,
+  "branches": 2626,
   "functions": 602,
-  "lines": 4781
+  "lines": 4785
  },
  "files": {
   "instructions": {
@@ -11,7 +11,7 @@
    "com/vanipy/tengok/Convert.java": 154,
    "com/vanipy/tengok/ConvertPanel.java": 394,
    "com/vanipy/tengok/CrashLog.java": 357,
-   "com/vanipy/tengok/DiagLog.java": 205,
+   "com/vanipy/tengok/DiagLog.java": 214,
    "com/vanipy/tengok/ExplorerActivity.java": 873,
    "com/vanipy/tengok/FixtureActivity.java": 1772,
    "com/vanipy/tengok/FixtureProvider.java": 77,
@@ -44,7 +44,7 @@
    "com/vanipy/tengok/midi/MidiFile.java": 1398,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 200,
    "com/vanipy/tengok/midi/MidiPanel.java": 1392,
-   "com/vanipy/tengok/midi/MidiWriter.java": 574,
+   "com/vanipy/tengok/midi/MidiWriter.java": 579,
    "com/vanipy/tengok/midi/PianoRollView.java": 507,
    "com/vanipy/tengok/midi/TonePlayer.java": 200
   },
@@ -53,7 +53,7 @@
    "com/vanipy/tengok/Convert.java": 13,
    "com/vanipy/tengok/ConvertPanel.java": 32,
    "com/vanipy/tengok/CrashLog.java": 38,
-   "com/vanipy/tengok/DiagLog.java": 15,
+   "com/vanipy/tengok/DiagLog.java": 20,
    "com/vanipy/tengok/ExplorerActivity.java": 64,
    "com/vanipy/tengok/FixtureActivity.java": 42,
    "com/vanipy/tengok/FixtureProvider.java": 14,
@@ -84,7 +84,7 @@
    "com/vanipy/tengok/midi/MidiFile.java": 141,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 32,
    "com/vanipy/tengok/midi/MidiPanel.java": 106,
-   "com/vanipy/tengok/midi/MidiWriter.java": 28,
+   "com/vanipy/tengok/midi/MidiWriter.java": 30,
    "com/vanipy/tengok/midi/PianoRollView.java": 22,
    "com/vanipy/tengok/midi/TonePlayer.java": 8
   },
@@ -135,7 +135,7 @@
    "com/vanipy/tengok/Convert.java": 28,
    "com/vanipy/tengok/ConvertPanel.java": 85,
    "com/vanipy/tengok/CrashLog.java": 67,
-   "com/vanipy/tengok/DiagLog.java": 46,
+   "com/vanipy/tengok/DiagLog.java": 50,
    "com/vanipy/tengok/ExplorerActivity.java": 172,
    "com/vanipy/tengok/FixtureActivity.java": 285,
    "com/vanipy/tengok/FixtureProvider.java": 20,
