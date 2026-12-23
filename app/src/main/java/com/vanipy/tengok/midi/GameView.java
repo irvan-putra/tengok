@@ -256,8 +256,8 @@ public final class GameView extends View {
         float pvx = camOut[0];
         float pw = camOut[1];
         if (camResync) {
-            double u = rsDurMs <= 0 ? 1.0
-                    : Math.min(1.0, (wallMs() - rsStartWallMs) / rsDurMs);
+            // rsDurMs is a glide length, never below GLIDE_MIN_MS
+            double u = Math.min(1.0, (wallMs() - rsStartWallMs) / rsDurMs);
             float e = (float) (u * u * (3.0 - 2.0 * u));
             viewportX = rsFromVx + (pvx - rsFromVx) * e;
             planWhiteW = rsFromW + (pw - rsFromW) * e;
@@ -357,7 +357,8 @@ public final class GameView extends View {
         // timeline shows the round as it stands.
         for (int i = 0; i < notes.size(); i++) {
             MidiFile.Note n = notes.get(i);
-            int state = scoring != null ? scoring.stateOf(i) : GameScoring.PENDING;
+            // notes only exist once a song with its scoring was set
+            int state = scoring.stateOf(i);
             double y1 = hitY - (n.startSec * 1000.0 - nowMs) / 1000.0 * pxPerSec;
             double y0 = hitY - (n.endSec * 1000.0 - nowMs) / 1000.0 * pxPerSec;
             if (y1 < 0 || y0 > hitY) continue;
@@ -521,8 +522,8 @@ public final class GameView extends View {
                 fingers.put(e.getPointerId(idx), f);
                 if (y < getHeight() - keyboardH()) {
                     // the lane itself: only meaningful while a skip is on offer
-                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN
-                            && gapHintSec > 0 && skipListener != null) {
+                    // this block only runs for ACTION_DOWN
+                    if (gapHintSec > 0 && skipListener != null) {
                         skipListener.onSkip();
                     }
                 } else {
@@ -660,7 +661,9 @@ public final class GameView extends View {
     /** Grace elapsed with the finger still down and no pan: strike now, so a
      *  held key judges and sparks during the hold, not only at release. */
     private void strikeGraceNow(Finger f) {
-        if (f.struck || f.panning || f.candidatePitch < 0) return;
+        // the grace is cancelled when a pan starts, so a finger that pans never
+        // gets here; a finger whose tap a vertical drag cancelled does
+        if (f.candidatePitch < 0) return;
         f.struck = true;
         strike(f.candidatePitch, SystemClock.uptimeMillis() - f.downEventMs);
     }

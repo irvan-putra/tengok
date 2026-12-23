@@ -896,4 +896,32 @@ public class GameViewTest {
             com.vanipy.tengok.Flags.debug = false;
         }
     }
+
+
+    @Test public void aBoardTooNarrowToPanIgnoresADragOnAKey() {
+        MidiFile m = new MidiFile();
+        m.format = 0;
+        m.durationSeconds = 4;
+        MidiFile.Track t = new MidiFile.Track();
+        t.index = 0;
+        t.noteCount = 2;
+        t.minPitch = 48;
+        t.maxPitch = 60;
+        m.tracks.add(t);
+        m.notes.add(note(0, 48, 0.5, 0.7));
+        m.notes.add(note(0, 60, 1.5, 1.7));
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add(pitch + "@" + delayMs));
+        v.setNow(0);
+        draw(v);
+        long t2 = 8000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t2, t2, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(200,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+        // a sideways drag on a board whose keys already fit: nothing to pan
+        v.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 20, MotionEvent.ACTION_MOVE, 500, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t2, t2 + 60, MotionEvent.ACTION_UP, 500, 590, 0));
+        assertTrue("the key was still struck", !struck.isEmpty());
+    }
 }
