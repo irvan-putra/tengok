@@ -144,4 +144,49 @@ public class TonePlayerTest {
         assertFalse("and it did not leave the test thread interrupted",
                 Thread.currentThread().isInterrupted());
     }
+
+    /** A platform track with no audio hardware behind it: it records the calls. */
+    private static final class FakeTrack extends android.media.AudioTrack {
+        final List<String> calls = new ArrayList<>();
+
+        FakeTrack() {
+            super(android.media.AudioManager.STREAM_MUSIC, 22050,
+                    android.media.AudioFormat.CHANNEL_OUT_MONO,
+                    android.media.AudioFormat.ENCODING_PCM_16BIT, 19846,
+                    android.media.AudioTrack.MODE_STATIC);
+        }
+
+        @Override public int write(short[] pcm, int offset, int size) {
+            calls.add("write " + size);
+            return size;
+        }
+
+        @Override public void play() {
+            calls.add("play");
+        }
+
+        @Override public void stop() {
+            calls.add("stop");
+        }
+
+        @Override public void release() {
+            calls.add("release");
+        }
+    }
+
+    @Test public void thePlatformTrackGetsTheWholeTone() {
+        FakeTrack at = new FakeTrack();
+        TonePlayer.Track track = TonePlayer.onDevice(at);
+        track.write(new short[19845]);
+        track.play();
+        track.stop();
+        track.release();
+        assertEquals("write, play, stop and release reach the track",
+                java.util.Arrays.asList("write 19845", "play", "stop", "release"), at.calls);
+    }
+
+    @Test public void aPlayerWithNoArgumentsMakesItsOwnThreadAndTrack() {
+        TonePlayer p = new TonePlayer();      // the one the game screen uses
+        p.release();
+    }
 }

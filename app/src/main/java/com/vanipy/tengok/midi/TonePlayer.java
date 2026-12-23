@@ -53,7 +53,7 @@ public final class TonePlayer {
     }
 
     private static Track deviceTrack(int bufferBytes) {
-        final AudioTrack at = new AudioTrack.Builder()
+        return onDevice(new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_GAME)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -65,7 +65,14 @@ public final class TonePlayer {
                         .build())
                 .setBufferSizeInBytes(bufferBytes)
                 .setTransferMode(AudioTrack.MODE_STATIC)
-                .build();
+                .build());
+    }
+
+    /**
+     * The adapter over a platform track: every call the tone makes goes to the
+     * track it was given. A phone's track is made above; a test hands in its own.
+     */
+    static Track onDevice(final AudioTrack at) {
         return new Track() {
             @Override public void write(short[] pcm) {
                 at.write(pcm, 0, pcm.length);
