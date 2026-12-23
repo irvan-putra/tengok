@@ -17,8 +17,17 @@ public final class TonePlayer {
     private static final int SAMPLE_RATE = 22050;
     private static final float DURATION_S = 0.9f;
 
-    private final ExecutorService pool = Executors.newSingleThreadExecutor();
+    private final ExecutorService pool;
     private volatile boolean released;
+
+    public TonePlayer() {
+        this(Executors.newSingleThreadExecutor());
+    }
+
+    /** A pool the caller owns: a test can run the tone on its own thread. */
+    TonePlayer(ExecutorService pool) {
+        this.pool = pool;
+    }
 
     public void strike(int pitch, int velocity) {
         if (released) return;
