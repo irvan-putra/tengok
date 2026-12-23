@@ -1,9 +1,9 @@
 {
  "totals": {
   "instructions": 29823,
-  "branches": 2626,
-  "functions": 602,
-  "lines": 4785
+  "branches": 2624,
+  "functions": 603,
+  "lines": 4788
  },
  "files": {
   "instructions": {
@@ -11,7 +11,7 @@
    "com/vanipy/tengok/Convert.java": 154,
    "com/vanipy/tengok/ConvertPanel.java": 394,
    "com/vanipy/tengok/CrashLog.java": 357,
-   "com/vanipy/tengok/DiagLog.java": 214,
+   "com/vanipy/tengok/DiagLog.java": 220,
    "com/vanipy/tengok/ExplorerActivity.java": 873,
    "com/vanipy/tengok/FixtureActivity.java": 1772,
    "com/vanipy/tengok/FixtureProvider.java": 77,
@@ -34,7 +34,7 @@
    "com/vanipy/tengok/VideoPanel.java": 751,
    "com/vanipy/tengok/ViewerActivity.java": 1570,
    "com/vanipy/tengok/ZipIndex.java": 640,
-   "com/vanipy/tengok/midi/CameraPlan.java": 657,
+   "com/vanipy/tengok/midi/CameraPlan.java": 648,
    "com/vanipy/tengok/midi/GameController.java": 1492,
    "com/vanipy/tengok/midi/GameRank.java": 45,
    "com/vanipy/tengok/midi/GameScoring.java": 492,
@@ -46,7 +46,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 1392,
    "com/vanipy/tengok/midi/MidiWriter.java": 579,
    "com/vanipy/tengok/midi/PianoRollView.java": 507,
-   "com/vanipy/tengok/midi/TonePlayer.java": 200
+   "com/vanipy/tengok/midi/TonePlayer.java": 203
   },
   "branches": {
    "com/vanipy/tengok/AudioPanel.java": 17,
@@ -74,7 +74,7 @@
    "com/vanipy/tengok/VideoPanel.java": 54,
    "com/vanipy/tengok/ViewerActivity.java": 126,
    "com/vanipy/tengok/ZipIndex.java": 63,
-   "com/vanipy/tengok/midi/CameraPlan.java": 44,
+   "com/vanipy/tengok/midi/CameraPlan.java": 42,
    "com/vanipy/tengok/midi/GameController.java": 136,
    "com/vanipy/tengok/midi/GameRank.java": 12,
    "com/vanipy/tengok/midi/GameScoring.java": 74,
@@ -93,7 +93,7 @@
    "com/vanipy/tengok/Convert.java": 4,
    "com/vanipy/tengok/ConvertPanel.java": 13,
    "com/vanipy/tengok/CrashLog.java": 9,
-   "com/vanipy/tengok/DiagLog.java": 11,
+   "com/vanipy/tengok/DiagLog.java": 12,
    "com/vanipy/tengok/ExplorerActivity.java": 16,
    "com/vanipy/tengok/FixtureActivity.java": 28,
    "com/vanipy/tengok/FixtureProvider.java": 8,
@@ -135,7 +135,7 @@
    "com/vanipy/tengok/Convert.java": 28,
    "com/vanipy/tengok/ConvertPanel.java": 85,
    "com/vanipy/tengok/CrashLog.java": 67,
-   "com/vanipy/tengok/DiagLog.java": 50,
+   "com/vanipy/tengok/DiagLog.java": 53,
    "com/vanipy/tengok/ExplorerActivity.java": 172,
    "com/vanipy/tengok/FixtureActivity.java": 285,
    "com/vanipy/tengok/FixtureProvider.java": 20,
@@ -158,7 +158,7 @@
    "com/vanipy/tengok/VideoPanel.java": 139,
    "com/vanipy/tengok/ViewerActivity.java": 338,
    "com/vanipy/tengok/ZipIndex.java": 69,
-   "com/vanipy/tengok/midi/CameraPlan.java": 105,
+   "com/vanipy/tengok/midi/CameraPlan.java": 103,
    "com/vanipy/tengok/midi/GameController.java": 272,
    "com/vanipy/tengok/midi/GameRank.java": 9,
    "com/vanipy/tengok/midi/GameScoring.java": 87,
@@ -170,7 +170,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 238,
    "com/vanipy/tengok/midi/MidiWriter.java": 62,
    "com/vanipy/tengok/midi/PianoRollView.java": 74,
-   "com/vanipy/tengok/midi/TonePlayer.java": 56
+   "com/vanipy/tengok/midi/TonePlayer.java": 58
   }
  }
 }
