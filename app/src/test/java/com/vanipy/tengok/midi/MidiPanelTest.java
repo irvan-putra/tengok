@@ -675,4 +675,49 @@ public class MidiPanelTest {
         assertNotNull(view);
         panel.release();
     }
+
+    @Test public void aGamePressWithNothingPlayableStaysOnTheViewer() {
+        MidiFile m = song(1, false);
+        m.notes.clear();
+        m.tracks.get(0).noteCount = 0;
+        m.tracks.get(0).programs.clear();
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/30")), m);
+        View view = panel.view();
+        Button game = find(view, Button.class, "Game");
+        if (game != null) {
+            game.performClick();
+            settle(50);
+            assertNotNull("nothing to play, so the viewer stays", find(view, Button.class, "Game"));
+        }
+        panel.release();
+    }
+
+    @Test public void aFinishedSongWithNoRollStillGoesBackToPlay() {
+        MidiFile m = song(1, false);
+        m.notes.clear();
+        m.tracks.get(0).noteCount = 0;
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/31")), m, player);
+        View view = panel.view();
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        panel.preparedListener().onPrepared(player);
+        panel.completionListener().onCompletion(player);
+        assertEquals("Play", play.getText().toString());
+        panel.release();
+    }
+
+    @Test public void theBarBeforeAPlayerIsReadyDoesNothing() {
+        MidiFile m = song(1, false);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/32")), m);
+        View view = panel.view();
+        android.widget.SeekBar bar = find(view, android.widget.SeekBar.class, null);
+        assertNotNull(bar);
+        panel.seekListener().onProgressChanged(bar, 500, true);
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        play.performClick();
+        assertEquals("Play", play.getText().toString());
+        panel.release();
+    }
 }
