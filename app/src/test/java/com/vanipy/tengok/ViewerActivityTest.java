@@ -819,6 +819,30 @@ public class ViewerActivityTest {
         return plain;
     }
 
+    @Test public void anOfficeFileInsideAZipHasNoZipAction() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("outer.zip", zipOf("report.docx", docx(), false)), null, false, false);
+        settle();
+        assertTrue("the entry is offered", click(screen(c.get()), "Open: report.docx"));
+        settle();
+        assertNotNull("the preview is up",
+                find(screen(c.get()), TextView.class, "Text preview, not the real layout"));
+        assertNull("there is no ZIP inside this file to offer",
+                find(screen(c.get()), android.widget.Button.class, "Show ZIP contents"));
+    }
+
+    @Test public void aDestinationResultOnAScreenWithNoConvertCardIsIgnored() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("a.zip", zipOf("note.txt", "inside".getBytes(StandardCharsets.UTF_8), false)),
+                        null, false, false);
+        settle();
+        assertNotNull("the listing is up", find(screen(c.get()), TextView.class, "ZIP contents"));
+        c.get().onActivityResult(ConvertPanel.REQ_CREATE, Activity.RESULT_CANCELED, null);
+        settle();
+        assertNotNull("the listing is still up",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
     @Test public void anEncryptedEntryIsMarkedInTheListing() throws Exception {
         ActivityController<ViewerActivity> c =
                 open(file("locked.zip", encryptedZip("secret.txt")), null, false, false);

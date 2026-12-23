@@ -48,6 +48,28 @@
     352
    ],
    "reason": "the prepared-with-no-backing combination: releaseBacking sets prepared = false before it nulls the backing, and the backing is only nulled there, so prepared true with backing == null cannot happen. Those operand sides are the contract for a release path that stops doing the two in that order."
+  },
+  {
+   "file": "com/vanipy/tengok/ViewerActivity.java",
+   "lines": [
+    341,
+    362
+   ],
+   "reason": "the head read on an expanded archive entry cannot fail: that source is a BytesSource over an array already in memory, so its head() has no IOException to throw. Both catches guard the day an entry is streamed instead of buffered."
+  },
+  {
+   "file": "com/vanipy/tengok/ViewerActivity.java",
+   "lines": [
+    441
+   ],
+   "reason": "the details dialog always builds a message view, so findViewById(android.R.id.message) is never null here. The check guards a dialog style that has no message body."
+  },
+  {
+   "file": "com/vanipy/tengok/ViewerActivity.java",
+   "lines": [
+    451
+   ],
+   "reason": "the debug-only hash failure switch. Tests run with Flags.debug true, so only the debug side of that && can be taken; the shipped build's side is the same code with the switch compiled out of the path."
   }
  ]
 }
