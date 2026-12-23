@@ -692,4 +692,25 @@ public class GameControllerTest {
         assertNotNull("the round is still standing", find(c.view(), TextView.class, "perfect"));
         c.release();
     }
+
+    @Test public void theChordReceiverIsNotRegisteredInAReleaseBuild() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 6, 0.5), 0, null);
+        boolean shipped = com.vanipy.tengok.Flags.debug;
+        com.vanipy.tengok.Flags.debug = false;
+        try {
+            c.start();
+            settle(60);
+            android.content.Intent chord = new android.content.Intent("com.vanipy.tengok.debug.CHORD");
+            chord.putExtra("a", 60);
+            chord.putExtra("b", 64);
+            ctx.sendBroadcast(chord);
+            settle(80);
+            assertNotNull("the round is up and no receiver was left behind",
+                    find(c.view(), TextView.class, "perfect"));
+            c.release();
+        } finally {
+            com.vanipy.tengok.Flags.debug = shipped;
+        }
+    }
 }

@@ -7,8 +7,8 @@ package com.vanipy.tengok;
  * reading it through a field lets a test drive both sides and restore the
  * shipped default afterwards. The value is still the build type's own.
  */
-final class Flags {
-    static boolean debug = BuildConfig.DEBUG;
+public final class Flags {
+    public static boolean debug = BuildConfig.DEBUG;
 
     private Flags() {
     }

@@ -152,4 +152,580 @@ public class GameViewTest {
         draw(v);
         assertNotNull(v);
     }
+
+    private static void idle(long ms) {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ms,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private static MotionEvent multi(int action, long downTime, long when,
+                                     float[] xs, float[] ys) {
+        int n = xs.length;
+        MotionEvent.PointerProperties[] pp = new MotionEvent.PointerProperties[n];
+        MotionEvent.PointerCoords[] pc = new MotionEvent.PointerCoords[n];
+        for (int i = 0; i < n; i++) {
+            pp[i] = new MotionEvent.PointerProperties();
+            pp[i].id = i;
+            pp[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            pc[i] = new MotionEvent.PointerCoords();
+            pc[i].x = xs[i];
+            pc[i].y = ys[i];
+            pc[i].pressure = 1f;
+            pc[i].size = 1f;
+        }
+        return MotionEvent.obtain(downTime, when, action, n, pp, pc, 0, 0, 1f, 1f, 0, 0,
+                android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+    }
+
+    /** The white key under a point of the keyboard strip. */
+    private static int keyAt(GameView v, float x, float y) {
+        for (int p = 0; p < 128; p++) {
+            if (KeyWindow.isBlack(p)) continue;
+            if (v.keyRect(p).contains(x, y)) return p;
+        }
+        return -1;
+    }
+
+    private static GameView boardWithScoring(MidiFile m, GameScoring scoring) {
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        GameView v = new GameView(host);
+        v.setSong(m, scoring, 0);
+        host.setContentView(v);
+        layout(v, 800, 600);
+        return v;
+    }
+
+    @Test public void theLiveRankIsDrawnInItsOwnColourAsTheRoundGoes() {
+        String[][] cases = {
+                {"PPPP", "SSS"}, {"PPPM", "A"}, {"PPGM", "B"},
+                {"PPMM", "C"}, {"PMMM", "D"}};
+        for (String[] c : cases) {
+            String pattern = c[0];
+            MidiFile m = song(0, pattern.length(), 1.0);
+            GameScoring scoring = new GameScoring(m, 0);
+            GameView v = boardWithScoring(m, scoring);
+            for (int i = 0; i < pattern.length(); i++) {
+                double start = i * 1000.0;
+                char k = pattern.charAt(i);
+                if (k == 'P') scoring.strike(60 + (i % 12), start);
+                else if (k == 'G') scoring.strike(60 + (i % 12), start + 150);
+                else scoring.tick(start + 900);
+            }
+            assertEquals("pattern " + pattern, c[1], scoring.rankLive());
+            v.setNow(pattern.length() * 1000.0);
+            draw(v);
+        }
+    }
+
+    @Test public void aHeldKeyFlashesAndKeepsSparklingUntilTheFingerLifts() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        int pitch = keyAt(v, 400, 590);
+        assertTrue("a key sits under the finger", pitch >= 0);
+        long t = 5000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        idle(20);
+        v.showStrikeGrade(pitch, GameScoring.PERFECT);
+        draw(v);                        // pressed key, flash, sparks, held spark
+        idle(140);
+        draw(v);                        // the held key re-emits its sparkle
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 300, MotionEvent.ACTION_UP, 400, 590, 0));
+        idle(30);
+        draw(v);                        // and lets go
+        v.showStrikeGrade(pitch, GameScoring.GOOD);
+        draw(v);                        // the good-grade flash has its own colour
+    }
+
+    @Test public void aBurstOfHitsTrimsItsSparksAndTheyAgeOut() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        for (int i = 0; i < 9; i++) v.showStrikeGrade(60 + (i % 5), GameScoring.PERFECT);
+        draw(v);
+        idle(600);                      // past SPARK_MS: they are cleared
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aVerticalDragCancelsTheTapButTheGraceStillChecks() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 6000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, 400, 660, 0));
+        idle(200);                      // the grace fires with no candidate left
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 260, MotionEvent.ACTION_UP, 400, 660, 0));
+        idle(40);
+        assertTrue("a deliberate vertical drag never strikes", struck.isEmpty());
+    }
+
+    @Test public void anUpBeforeTheGraceStrikesOnce() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 7000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, 400, 590, 0));
+        idle(200);
+        assertEquals("one strike, not two", 1, struck.size());
+    }
+
+    @Test public void aHorizontalDragPansAndThePlanBlendsBack() {
+        MidiFile m = song(0, 20, 0.4);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 8000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 520, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_MOVE, 700, 590, 0));
+        draw(v);                        // keys pushed off the board
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 90, MotionEvent.ACTION_UP, 700, 590, 0));
+        idle(2700);                     // the manual hold expires
+        v.setNow(1200);
+        draw(v);                        // the resync starts
+        idle(200);
+        v.setNow(1400);
+        draw(v);                        // and blends
+        idle(1400);
+        v.setNow(1800);
+        draw(v);                        // and lands back on the plan
+        assertNotNull(v);
+    }
+
+    @Test public void aChordIsInjectedThroughTheDebugSeam() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        v.debugInjectChord(60, 64);
+        idle(2000);
+        assertEquals("both keys of the chord struck", 2, struck.size());
+        v.debugInjectChord(60, 60);     // the same key twice is not a chord
+        v.debugInjectChord(-1, 64);     // nor is a missing key
+        idle(400);
+        assertEquals("nothing else struck", 2, struck.size());
+    }
+
+    @Test public void twoFingersOnOneKeyKeepItPressedUntilBothLift() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 9000;
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_DOWN, t, t,
+                new float[]{400}, new float[]{590}));
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_POINTER_DOWN
+                        | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, t + 10,
+                new float[]{400, 402}, new float[]{590, 590}));
+        idle(200);                      // both graces strike
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_POINTER_UP
+                        | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, t + 300,
+                new float[]{400, 402}, new float[]{590, 590}));
+        draw(v);                        // the key is still held by the first finger
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_UP, t, t + 600,
+                new float[]{400}, new float[]{590}));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aCancelDropsEveryFinger() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 10000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        idle(20);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_CANCEL, 400, 590, 0));
+        idle(200);
+        draw(v);
+        assertTrue("a cancelled touch never strikes", struck.isEmpty());
+    }
+
+    @Test public void aMoveWithNoFingerDownIsIgnored() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 11000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_MOVE, 300, 500, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_UP, 300, 500, 0));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aBoardWithNoSongDrawsItsPlainKeyboard() {
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        GameView v = new GameView(host);
+        host.setContentView(v);
+        layout(v, 800, 600);
+        v.setNow(0);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aPanThatComesBackToThePlanSnapsOntoIt() {
+        MidiFile m = song(0, 20, 0.4);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 12000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 600, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 300, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_MOVE, 600, 590, 0));
+        v.setNow(0);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 90, MotionEvent.ACTION_UP, 400, 590, 0));
+        idle(2700);
+        v.setNow(0);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aPanAwayFromThePlanBlendsBackOntoIt() {
+        MidiFile m = song(0, 20, 0.4);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 13000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 760, 590, 0));
+        v.setNow(200);
+        draw(v);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 760, 590, 0));
+        idle(2700);
+        v.setNow(200);
+        draw(v);
+        idle(150);
+        v.setNow(260);
+        draw(v);
+        idle(2000);
+        v.setNow(400);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aPressOnABlackKeyDimsIt() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        int black = -1;
+        for (int p = 0; p < 128 && black < 0; p++) {
+            if (!KeyWindow.isBlack(p)) continue;
+            android.graphics.RectF r = v.keyRect(p);
+            if (r.left >= 0 && r.right <= 800) black = p;
+        }
+        assertTrue("a black key is on the board", black >= 0);
+        android.graphics.RectF kr = v.keyRect(black);
+        float x = kr.centerX(), y = kr.top + 4;
+        long t = 14000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        draw(v);
+        idle(200);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 300, MotionEvent.ACTION_UP, x, y, 0));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aRegisteredTapWithNoNoteFlashesGrey() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        int pitch = keyAt(v, 400, 590);
+        v.showStrikeGrade(pitch, GameScoring.PENDING);
+        draw(v);
+        v.showStrikeGrade(pitch, GameScoring.GOOD);
+        draw(v);
+        v.showStrikeGrade(pitch, GameScoring.MISS);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aWideSongZoomsAndPushesKeysOffTheBoard() {
+        MidiFile m = new MidiFile();
+        m.format = 0;
+        m.durationSeconds = 12;
+        MidiFile.Track t = new MidiFile.Track();
+        t.index = 0;
+        t.noteCount = 8;
+        t.minPitch = 24;
+        t.maxPitch = 108;
+        m.tracks.add(t);
+        for (int i = 0; i < 8; i++) {
+            m.notes.add(note(0, i % 2 == 0 ? 24 : 108, i * 1.5, i * 1.5 + 0.3));
+        }
+        GameView v = board(m, 0);
+        for (int ms = 0; ms <= 12000; ms += 500) {
+            v.setNow(ms);
+            draw(v);
+        }
+        assertNotNull(v);
+    }
+
+    @Test public void aResizeBeforeThePlanExistsJustLaysOutAgain() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        layout(v, 1000, 600);
+        layout(v, 700, 500);
+        v.setNow(0);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void drawingBeforeTheBoardHasASizeIsHarmless() {
+        MidiFile m = song(0, 12, 0.5);
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        GameView v = new GameView(host);
+        v.setSong(m, new GameScoring(m, 0), 0);
+        host.setContentView(v);
+        v.setNow(0);
+        draw(v);
+        layout(v, 800, 600);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aKeyPressWithNoParentIsStillAStrike() {
+        MidiFile m = song(0, 12, 0.5);
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        GameView v = new GameView(host);
+        v.setSong(m, new GameScoring(m, 0), 0);
+        layout(v, 800, 600);
+        v.setNow(0);
+        draw(v);
+        long t = 15000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        idle(200);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 300, MotionEvent.ACTION_UP, 400, 590, 0));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aShortForgivenPanStillStrikes() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 16000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_MOVE, 415, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 90, MotionEvent.ACTION_UP, 415, 590, 0));
+        idle(200);
+        assertEquals("a short wobble is still the tap the player meant", 1, struck.size());
+    }
+
+    @Test public void aBoardTooNarrowToPanIgnoresTheDrag() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 17000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 900, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 900, 590, 0));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void anUpWhileASecondFingerIsStillDownLetsBothGo() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 18000;
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_DOWN, t, t,
+                new float[]{400}, new float[]{590}));
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_POINTER_DOWN
+                        | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), t, t + 10,
+                new float[]{430, 470}, new float[]{590, 590}));
+        idle(200);
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_UP, t, t + 400,
+                new float[]{400}, new float[]{590}));
+        idle(40);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void anEventTheBoardDoesNotKnowIsSwallowed() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 19000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_SCROLL, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_HOVER_MOVE, 400, 590, 0));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aChordOfKeysOffTheBoardIsSkipped() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        v.debugInjectChord(20, 120);
+        idle(300);
+        assertNotNull(v);
+    }
+
+    private static MidiFile wideSong() {
+        MidiFile m = new MidiFile();
+        m.format = 0;
+        m.durationSeconds = 12;
+        MidiFile.Track t = new MidiFile.Track();
+        t.index = 0;
+        t.noteCount = 8;
+        t.minPitch = 24;
+        t.maxPitch = 108;
+        m.tracks.add(t);
+        for (int i = 0; i < 8; i++) {
+            m.notes.add(note(0, i % 2 == 0 ? 24 : 108, i * 1.5, i * 1.5 + 0.3));
+        }
+        return m;
+    }
+
+    @Test public void aWideSongPansAndTheCameraBlendsBack() {
+        MidiFile m = wideSong();
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 20000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 600, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 200, 590, 0));
+        v.setNow(300);
+        draw(v);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, 200, 590, 0));
+        idle(2700);
+        v.setNow(300);
+        draw(v);
+        idle(150);
+        v.setNow(360);
+        draw(v);
+        idle(2000);
+        v.setNow(600);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aMissedNoteStillShowsWhenTheRoundIsScrubbedBack() {
+        MidiFile m = song(0, 6, 1.0);
+        GameScoring scoring = new GameScoring(m, 0);
+        GameView v = boardWithScoring(m, scoring);
+        scoring.tick(900);
+        v.setNow(100);
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aLaneTapWithNoListenerIsHarmless() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setGapHint(4);
+        v.setNow(0);
+        draw(v);
+        long t = 21000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 100, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_UP, 400, 100, 0));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aPressOnNoKeyDoesNothingEvenWhenDragged() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 22000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 799, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 30, MotionEvent.ACTION_MOVE, 799, 660, 0));
+        idle(200);
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 300, MotionEvent.ACTION_UP, 799, 660, 0));
+        idle(40);
+        assertTrue("no key under the finger, no strike", struck.isEmpty());
+    }
+
+    @Test public void aPointerUpAfterACancelIsIgnored() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        long t = 23000;
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_DOWN, t, t,
+                new float[]{400}, new float[]{590}));
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_CANCEL, t, t + 20,
+                new float[]{400}, new float[]{590}));
+        v.dispatchTouchEvent(multi(MotionEvent.ACTION_POINTER_UP, t, t + 40,
+                new float[]{400}, new float[]{590}));
+        draw(v);
+        assertNotNull(v);
+    }
+
+    @Test public void aSlowDragNeverStrikes() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        long t = 24000;
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 400, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_MOVE, 560, 590, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(t, t + 700, MotionEvent.ACTION_UP, 560, 590, 0));
+        idle(200);
+        assertTrue("a long look-around drag is not a strike", struck.isEmpty());
+    }
+
+    @Test public void theChordSeamIsOffInAReleaseBuild() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        final List<String> struck = new ArrayList<>();
+        v.setStrikeListener((pitch, delayMs) -> struck.add("" + pitch));
+        v.setNow(0);
+        draw(v);
+        boolean shipped = com.vanipy.tengok.Flags.debug;
+        com.vanipy.tengok.Flags.debug = false;
+        try {
+            v.debugInjectChord(60, 64);
+            idle(2000);
+            assertTrue("a release build has no chord seam", struck.isEmpty());
+        } finally {
+            com.vanipy.tengok.Flags.debug = shipped;
+        }
+    }
+
+    @Test public void aChordWithOneKeyOffTheBoardIsSkipped() {
+        MidiFile m = song(0, 12, 0.5);
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        v.debugInjectChord(20, 60);
+        v.debugInjectChord(60, 120);
+        v.debugInjectChord(60, -1);
+        idle(400);
+        assertNotNull(v);
+    }
 }

@@ -211,7 +211,7 @@ public final class GameView extends View {
 
     /** Builds the camera plan once the width is known and snaps onto it. */
     private void ensurePlan() {
-        if (cameraPlan != null || getWidth() == 0 || scoring == null) return;
+        if (cameraPlan != null || scoring == null) return;
         float density = getResources().getDisplayMetrics().density;
         float def = new KeyWindow(loPitch, hiPitch, getWidth(), density).whiteW;
         cameraPlan = new CameraPlan(notes, loPitch, hiPitch, getWidth(), def);
@@ -243,7 +243,6 @@ public final class GameView extends View {
     private void updateCamera() {
         if (getWidth() == 0 || scoring == null) return;
         ensurePlan();
-        if (cameraPlan == null) return;
         if (SystemClock.uptimeMillis() < manualHoldUntil || !fingers.isEmpty()) {
             camDiverged = true;
             camResync = false;
@@ -669,7 +668,7 @@ public final class GameView extends View {
      *  hardware input; it exists because the CI emulator image accepts no
      *  kernel-level multitouch injection. No-op in release builds. */
     public void debugInjectChord(int pitchA, int pitchB) {
-        if (!com.vanipy.tengok.BuildConfig.DEBUG) return;
+        if (!com.vanipy.tengok.Flags.debug) return;
         if (pitchA < 0 || pitchB < 0 || pitchA == pitchB) return;
         RectF ra = keyRect(pitchA), rb = keyRect(pitchB);
         if (ra.right < 0 || ra.left > getWidth() || rb.right < 0 || rb.left > getWidth()) {

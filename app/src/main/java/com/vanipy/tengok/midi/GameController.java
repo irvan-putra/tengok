@@ -231,7 +231,7 @@ public final class GameController {
     private android.content.BroadcastReceiver chordReceiver;
 
     public void start() {
-        if (com.vanipy.tengok.BuildConfig.DEBUG && chordReceiver == null) {
+        if (com.vanipy.tengok.Flags.debug && chordReceiver == null) {
             chordReceiver = new android.content.BroadcastReceiver() {
                 @Override public void onReceive(Context c, android.content.Intent i) {
                     if (gameView != null) {
