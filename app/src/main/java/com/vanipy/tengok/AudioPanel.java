@@ -63,9 +63,14 @@ public class AudioPanel {
         return scroll;
     }
 
+    /** The player this panel drives; a test can hand in one that answers back. */
+    MediaPlayer newPlayer() {
+        return new MediaPlayer();
+    }
+
     private void prepare(Context ctx, Source source) {
         try {
-            player = new MediaPlayer();
+            player = newPlayer();
             android.media.MediaDataSource memory = source.mediaDataSource();
             Uri uri = source.uri();
             File local = source.localFile();

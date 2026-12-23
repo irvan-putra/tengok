@@ -47,6 +47,28 @@ public class AudioPanelTest {
         @Override public int getDuration() { return 5000; }
     }
 
+
+    /** A player that answers back, so the panel's branches can be driven. */
+    private static final class TestPlayer extends android.media.MediaPlayer {
+        boolean playing;
+        boolean throwOnStart, throwOnIsPlaying, throwOnRelease;
+
+        @Override public int getDuration() { return 5000; }
+        @Override public boolean isPlaying() {
+            if (throwOnIsPlaying) throw new IllegalStateException("gone");
+            return playing;
+        }
+        @Override public void start() {
+            if (throwOnStart) throw new IllegalStateException("gone");
+            playing = true;
+        }
+        @Override public void pause() { playing = false; }
+        @Override public void release() {
+            if (throwOnRelease) throw new IllegalStateException("gone");
+            super.release();
+        }
+    }
+
     @Test public void timesAreMinutesAndSeconds() {
         assertEquals("0:00", AudioPanel.fmt(0));
         assertEquals("0:07", AudioPanel.fmt(7000));
@@ -167,6 +189,48 @@ public class AudioPanelTest {
         panel.ticker.run();
         panel.release();
         panel.ticker.run();
+        assertNotNull(view);
+    }
+
+    private AudioPanel withPlayer(TestPlayer player) {
+        return new AudioPanel() {
+            @Override android.media.MediaPlayer newPlayer() { return player; }
+        };
+    }
+
+    @Test public void playingAndPausingTogglesTheButtonAndStartsTheClock() {
+        TestPlayer player = new TestPlayer();
+        AudioPanel panel = withPlayer(player);
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        panel.preparedListener().onPrepared(player);
+        play.performClick();
+        assertEquals("Pause", play.getText().toString());
+        assertTrue(player.playing);
+        panel.ticker.run();
+        assertNotNull(find(view, TextView.class, "/"));
+        play.performClick();
+        assertEquals("Play", play.getText().toString());
+        assertFalse(player.playing);
+        panel.release();
+    }
+
+    @Test public void aPlayerThatMisbehavesAtEveryStepIsSurvived() {
+        TestPlayer player = new TestPlayer();
+        AudioPanel panel = withPlayer(player);
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        panel.preparedListener().onPrepared(player);
+        player.throwOnStart = true;
+        play.performClick();
+        player.throwOnStart = false;
+        player.throwOnIsPlaying = true;
+        panel.ticker.run();
+        play.performClick();
+        player.throwOnRelease = true;
+        panel.release();
         assertNotNull(view);
     }
 }
