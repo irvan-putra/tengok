@@ -425,6 +425,47 @@ public class GameControllerTest {
         assertNotNull("the round stayed closed", c.view());
     }
 
+    @Test public void aRoundThatEndsTwiceOnlyEndsOnce() throws Exception {
+        readyTrack(400);
+        GameController c = game(song(0, 3, 0.15), 0, null);
+        c.start();
+        settle(60);
+        java.lang.reflect.Method done = GameController.class.getDeclaredMethod("finishRound");
+        done.setAccessible(true);
+        done.invoke(c);
+        done.invoke(c);          // the completion callback can arrive more than once
+        settle(40);
+        assertNotNull("the round is done", find(c.view(), TextView.class, "done!"));
+        c.release();
+    }
+
+    @Test public void aSkipWithNothingLeftToPlayIsIgnored() throws Exception {
+        readyTrack(30_000);
+        GameController c = game(song(0, 0, 1.0), 0, null);   // a song with no notes
+        c.start();
+        settle(60);
+        java.lang.reflect.Method skip = GameController.class.getDeclaredMethod("onSkipToNext");
+        skip.setAccessible(true);
+        skip.invoke(c);
+        settle(40);
+        assertNotNull("the round is still up", find(c.view(), TextView.class, " / "));
+        c.release();
+    }
+
+    @Test public void theControlsBeforeTheTrackIsReadyDoNothing() throws Exception {
+        GameController c = game(song(0, 6, 0.5), 0, null);   // no media info: never ready
+        c.start();
+        settle(20);
+        find(c.view(), Button.class, "play").performClick();
+        find(c.view(), Button.class, "1.0x").performClick();
+        java.lang.reflect.Method skip = GameController.class.getDeclaredMethod("onSkipToNext");
+        skip.setAccessible(true);
+        skip.invoke(c);
+        settle(40);
+        assertNotNull("the round is still up", find(c.view(), TextView.class, " / "));
+        c.release();
+    }
+
     @Test public void aPhoneWithoutMidiHardwareOffersOnlyTheKeys() {
         readyTrack(30_000);
         org.robolectric.shadows.ShadowPackageManager pm = org.robolectric.Shadows.shadowOf(ctx.getPackageManager());
