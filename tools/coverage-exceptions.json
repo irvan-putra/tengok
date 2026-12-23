@@ -1,0 +1,30 @@
+{
+ "why": "Lines no test can reach, kept in the count on purpose. Each entry names the contract the guard protects and why no in-app route arrives at it today. These are decisions, not exclusions: the gate still counts every one of these lines as uncovered, so the 100% target is unchanged. A fourth entry needs the same written reason. An entry whose lines are covered now fails the run as stale.",
+ "exceptions": [
+  {
+   "file": "com/vanipy/tengok/ViewerActivity.java",
+   "lines": [
+    151,
+    152
+   ],
+   "reason": "showKind cancels a running conversion before it replaces the panel. No in-app route reaches showKind from a screen that has a convert card: the hex link only exists on error screens, and the ZIP and Office routes never build a convert card."
+  },
+  {
+   "file": "com/vanipy/tengok/ViewerActivity.java",
+   "lines": [
+    198,
+    199
+   ],
+   "reason": "addWithConvert falls back to the panel alone when ConvertPanel.build returns null. Convert.targetsFor returns targets for every kind that reaches addWithConvert, so build cannot return null today; the fallback is the contract for the day one of them stops having targets."
+  },
+  {
+   "file": "com/vanipy/tengok/ViewerActivity.java",
+   "lines": [
+    395,
+    397,
+    401
+   ],
+   "reason": "showError's cause == null branches: every caller passes the exception it caught, so the null shape is the contract for a future caller with nothing to pass rather than a path a user reaches."
+  }
+ ]
+}

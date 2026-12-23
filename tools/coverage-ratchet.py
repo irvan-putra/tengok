@@ -70,6 +70,7 @@ DEFAULT_REPORT = (
     "app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml"
 )
 DEFAULT_BASELINE = "tools/coverage-baseline.json"
+DEFAULT_EXCEPTIONS = "tools/coverage-exceptions.json"
 
 # The four measures the gate covers. Every one of them is ratcheted per file and in total, and a
 # measure missing from either the report or the baseline fails the check: the gate's scope can only
@@ -111,6 +112,7 @@ def read_report(path):
     root = ET.parse(path).getroot()
     skipped = []
     native = []
+    uncovered = {}
     covered = {label: {} for _, label in MEASURES}
     totals = {label: (0, 0) for _, label in MEASURES}
     seen = set()
@@ -132,6 +134,13 @@ def read_report(path):
                         int(c.get("covered") or 0),
                     )
             key = pkg_name + "/" + sf.get("name")
+            # A line with any instruction or branch still missed is a gap, whether or not the
+            # rest of the line ran: a partly taken if is exactly what a reasoned exception is for.
+            uncovered[key] = {
+                int(line.get("nr"))
+                for line in sf.iter("line")
+                if int(line.get("mi") or 0) or int(line.get("mb") or 0)
+            }
             for kind, label in MEASURES:
                 if kind not in counts:
                     continue
@@ -158,7 +167,7 @@ def read_report(path):
                         missed += int(c.get("missed") or 0)
                         reached += int(c.get("covered") or 0)
         totals[label] = (missed, reached)
-    return covered, totals, seen, skipped, native
+    return covered, totals, seen, skipped, native, uncovered
 
 
 def baseline_json(covered, totals):
@@ -174,6 +183,30 @@ def baseline_json(covered, totals):
         )
         + "\n"
     )
+
+
+def known_exceptions(path, uncovered):
+    """Named exceptions, each with its reason, checked for rot.
+
+    A line no test can reach is still a gap, so it stays in the count and the gate stays red until
+    it is closed. What this records is the decision: which gaps are deliberate, why, and when. An
+    entry whose lines are now all covered is stale and fails the run, so the list cannot quietly
+    fill with leftovers.
+    """
+    if not os.path.exists(path):
+        return [], []
+    with open(path) as fh:
+        entries = json.load(fh).get("exceptions", [])
+    live = []
+    stale = []
+    for e in entries:
+        lines = set(e.get("lines", []))
+        left = sorted(lines & uncovered.get(e.get("file", ""), set()))
+        if left:
+            live.append((e, left))
+        else:
+            stale.append(e)
+    return live, stale
 
 
 def shortfalls(totals):
@@ -231,7 +264,7 @@ def main():
             f"no merged report at {args.report}: the device step produced nothing to check"
         )
         return 1
-    covered, totals, seen, skipped, native = read_report(args.report)
+    covered, totals, seen, skipped, native, uncovered = read_report(args.report)
     if native:
         print(
             "covered on a device, not in a JVM test: " + ", ".join(sorted(native))
@@ -345,6 +378,18 @@ def main():
         f"{totals[label][1]}/{sum(totals[label])} {label}" for _, label in MEASURES
     )
     short = shortfalls(totals)
+    live, stale = known_exceptions(DEFAULT_EXCEPTIONS, uncovered)
+    if live:
+        print(
+            f"known exceptions, kept in the count on purpose ({len(live)}):"
+        )
+        for e, left in live:
+            print(f"  {e['file']}:{','.join(str(n) for n in left)} - {e['reason']}")
+    if stale:
+        print("stale exceptions: these lines are covered now, so the entry has to go")
+        for e in stale:
+            print(f"  {e['file']} {e.get('lines')} - {e.get('reason', '')}")
+        return 1
     if short:
         print(f"coverage gate FAILED ({summary} now): not every measure is fully covered")
         for message in short:

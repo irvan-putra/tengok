@@ -147,7 +147,7 @@ public class ViewerActivity extends Activity {
     private void showKind(Sniffer.Kind k) {
         kind = k;
         releasePlayers();
-        if (convertPanel != null) {
+        if (convertPanel != null) {   // guards a route nothing reaches today: see tools/coverage-exceptions.json
             convertPanel.cancelRunning();
             convertPanel = null;
         }
@@ -194,7 +194,7 @@ public class ViewerActivity extends Activity {
         if (archiveParent != null) { content.addView(panelView); return; }
         convertPanel = new ConvertPanel(this, source, k, head);
         android.view.View card = convertPanel.build();
-        if (card == null) {
+        if (card == null) {   // build() cannot return null for the kinds that get here; see tools/coverage-exceptions.json
             content.addView(panelView);
             return;
         }
@@ -392,7 +392,7 @@ public class ViewerActivity extends Activity {
     private void showError(String headline, String op, Throwable cause) {
         // On-screen the user sees the real message (their own phone, their
         // own file); the shareable log records only the exception class.
-        String detail = cause == null ? null : cause.getMessage();
+        String detail = cause == null ? null : cause.getMessage();   // every caller passes its exception; see tools/coverage-exceptions.json
         DiagLog.log(this, "ERR view op=" + op + " ex="
                 + (cause == null ? "unknown" : cause.getClass().getName()));
         LinearLayout column = Ui.column(this);
