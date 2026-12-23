@@ -974,17 +974,18 @@ public class ViewerActivityTest {
     /** A stream that dies part way through with the given failure. */
     private static final class DiesWith extends java.io.InputStream {
         private final byte[] data;
-        private final RuntimeException failure;
+        private final Throwable failure;
         private int pos;
 
-        DiesWith(byte[] data, RuntimeException failure) {
+        DiesWith(byte[] data, Throwable failure) {
             this.data = data;
             this.failure = failure;
         }
 
         @Override public int read() throws java.io.IOException {
             if (pos < data.length) return data[pos++] & 0xFF;
-            throw failure;
+            if (failure instanceof java.io.IOException) throw (java.io.IOException) failure;
+            throw (RuntimeException) failure;
         }
 
         @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
@@ -994,7 +995,8 @@ public class ViewerActivityTest {
                 pos += n;
                 return n;
             }
-            throw failure;
+            if (failure instanceof java.io.IOException) throw (java.io.IOException) failure;
+            throw (RuntimeException) failure;
         }
     }
 
@@ -1225,6 +1227,15 @@ public class ViewerActivityTest {
         String shown = describe(screen(c.get()));
         assertNotNull("screen was: " + shown,
                 find(screen(c.get()), TextView.class, "couldn't read this MIDI file"));
+    }
+
+    @Test public void aReadThatFailsWithoutSayingWhyStillSaysWhatItWas() {
+        java.io.InputStream stream = new DiesWith(headPlus("hello there, this is prose"),
+                new java.io.IOException());
+        ActivityController<ViewerActivity> c = openStreamed("notes.txt", "text/plain", stream);
+        settle();
+        assertNotNull("the error card is up",
+                find(screen(c.get()), TextView.class, "couldn't read this file"));
     }
 
     @Test public void aTextWhoseReadFailsAfterItsHeadSaysSo() {

@@ -458,6 +458,42 @@ public class GameControllerTest {
         assertNotNull("the round stayed closed", c.view());
     }
 
+    @Test public void theSpeedCanBeChangedOnAPausedRound() {
+        readyTrack(30_000);
+        GameController c = game(song(0, 8, 0.5), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(80);
+        play.performClick();                 // pause it
+        settle(40);
+        assertEquals("play", play.getText().toString());
+        find(c.view(), Button.class, "1.0x").performClick();
+        settle(60);
+        assertNotNull("the round is still up after a speed change while paused",
+                find(c.view(), TextView.class, " / "));
+        c.release();
+    }
+
+    @Test public void aRoundThatEndsWhilePausedStillEnds() throws Exception {
+        readyTrack(400);
+        GameController c = game(song(0, 3, 0.15), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        play.performClick();
+        settle(80);
+        play.performClick();                 // paused, so there is nothing to pause again
+        settle(40);
+        java.lang.reflect.Method done = GameController.class.getDeclaredMethod("finishRound");
+        done.setAccessible(true);
+        done.invoke(c);
+        settle(40);
+        assertNotNull("the round is done", find(c.view(), TextView.class, "done!"));
+        c.release();
+    }
+
     @Test public void aRoundThatEndsTwiceOnlyEndsOnce() throws Exception {
         readyTrack(400);
         GameController c = game(song(0, 3, 0.15), 0, null);
