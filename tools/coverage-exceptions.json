@@ -28,49 +28,12 @@
    "reason": "showError's cause == null branches: every caller passes the exception it caught, so the null shape is the contract for a future caller with nothing to pass rather than a path a user reaches."
   },
   {
-   "file": "com/vanipy/tengok/midi/GameController.java",
-   "lines": [
-    237
-   ],
-   "reason": "the debug chord receiver checks gameView != null before injecting a chord. gameView is final and assigned in the constructor, so the null side cannot happen; the check guards the day the view becomes optional."
-  },
-  {
-   "file": "com/vanipy/tengok/midi/GameController.java",
-   "lines": [
-    76
-   ],
-   "reason": "the ticker's own released guard. release() calls handler.removeCallbacksAndMessages(null), and the ticker runs on the main thread, so a tick cannot be in flight when released flips; the check guards a ticker that outlives its handler."
-  },
-  {
-   "file": "com/vanipy/tengok/midi/GameController.java",
-   "lines": [
-    263,
-    283,
-    352
-   ],
-   "reason": "the prepared-with-no-backing combination: releaseBacking sets prepared = false before it nulls the backing, and the backing is only nulled there, so prepared true with backing == null cannot happen. Those operand sides are the contract for a release path that stops doing the two in that order."
-  },
-  {
    "file": "com/vanipy/tengok/ViewerActivity.java",
    "lines": [
     341,
     362
    ],
    "reason": "the head read on an expanded archive entry cannot fail: that source is a BytesSource over an array already in memory, so its head() has no IOException to throw. Both catches guard the day an entry is streamed instead of buffered."
-  },
-  {
-   "file": "com/vanipy/tengok/ViewerActivity.java",
-   "lines": [
-    441
-   ],
-   "reason": "the details dialog always builds a message view, so findViewById(android.R.id.message) is never null here. The check guards a dialog style that has no message body."
-  },
-  {
-   "file": "com/vanipy/tengok/ViewerActivity.java",
-   "lines": [
-    451
-   ],
-   "reason": "the debug-only hash failure switch. Tests run with Flags.debug true, so only the debug side of that && can be taken; the shipped build's side is the same code with the switch compiled out of the path."
   },
   {
    "file": "com/vanipy/tengok/ViewerActivity.java",
