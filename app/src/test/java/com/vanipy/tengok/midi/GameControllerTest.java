@@ -168,4 +168,23 @@ public class GameControllerTest {
         assertNotNull(find(c.view(), GameView.class, null));
         c.release();
     }
+
+    @Test public void playStartsTheBackingTrackAndPauseStopsIt() throws Exception {
+        java.io.File backing = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(backing.getAbsolutePath()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(30_000, 0));
+        GameController c = game(song(0, 4, 1.0), 0, null);
+        c.start();
+        settle(60);
+        Button play = find(c.view(), Button.class, "play");
+        assertNotNull("the play control is there", play);
+        play.performClick();
+        settle(60);
+        assertEquals("it turns into pause once the track runs", "pause", play.getText().toString());
+        play.performClick();
+        settle(60);
+        assertEquals("and back to play when paused", "play", play.getText().toString());
+        c.release();
+    }
 }
