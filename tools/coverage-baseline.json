@@ -1,13 +1,13 @@
 {
  "totals": {
-  "instructions": 13334,
-  "branches": 1304,
-  "functions": 247,
-  "lines": 1764
+  "instructions": 13553,
+  "branches": 1310,
+  "functions": 257,
+  "lines": 1815
  },
  "files": {
   "instructions": {
-   "com/vanipy/tengok/AudioPanel.java": 0,
+   "com/vanipy/tengok/AudioPanel.java": 200,
    "com/vanipy/tengok/Convert.java": 154,
    "com/vanipy/tengok/ConvertPanel.java": 0,
    "com/vanipy/tengok/CrashLog.java": 147,
@@ -27,7 +27,7 @@
    "com/vanipy/tengok/SvgModel.java": 5040,
    "com/vanipy/tengok/SvgPanel.java": 0,
    "com/vanipy/tengok/TextPanel.java": 0,
-   "com/vanipy/tengok/Ui.java": 135,
+   "com/vanipy/tengok/Ui.java": 154,
    "com/vanipy/tengok/VideoPanel.java": 0,
    "com/vanipy/tengok/ViewerActivity.java": 0,
    "com/vanipy/tengok/ZipIndex.java": 640,
@@ -46,7 +46,7 @@
    "com/vanipy/tengok/midi/TonePlayer.java": 0
   },
   "branches": {
-   "com/vanipy/tengok/AudioPanel.java": 0,
+   "com/vanipy/tengok/AudioPanel.java": 6,
    "com/vanipy/tengok/Convert.java": 13,
    "com/vanipy/tengok/ConvertPanel.java": 0,
    "com/vanipy/tengok/CrashLog.java": 26,
@@ -84,7 +84,7 @@
    "com/vanipy/tengok/midi/TonePlayer.java": 0
   },
   "functions": {
-   "com/vanipy/tengok/AudioPanel.java": 0,
+   "com/vanipy/tengok/AudioPanel.java": 9,
    "com/vanipy/tengok/Convert.java": 4,
    "com/vanipy/tengok/ConvertPanel.java": 0,
    "com/vanipy/tengok/CrashLog.java": 3,
@@ -104,7 +104,7 @@
    "com/vanipy/tengok/SvgModel.java": 46,
    "com/vanipy/tengok/SvgPanel.java": 0,
    "com/vanipy/tengok/TextPanel.java": 0,
-   "com/vanipy/tengok/Ui.java": 5,
+   "com/vanipy/tengok/Ui.java": 6,
    "com/vanipy/tengok/VideoPanel.java": 0,
    "com/vanipy/tengok/ViewerActivity.java": 0,
    "com/vanipy/tengok/ZipIndex.java": 6,
@@ -123,7 +123,7 @@
    "com/vanipy/tengok/midi/TonePlayer.java": 0
   },
   "lines": {
-   "com/vanipy/tengok/AudioPanel.java": 0,
+   "com/vanipy/tengok/AudioPanel.java": 45,
    "com/vanipy/tengok/Convert.java": 28,
    "com/vanipy/tengok/ConvertPanel.java": 0,
    "com/vanipy/tengok/CrashLog.java": 29,
@@ -143,7 +143,7 @@
    "com/vanipy/tengok/SvgModel.java": 517,
    "com/vanipy/tengok/SvgPanel.java": 0,
    "com/vanipy/tengok/TextPanel.java": 0,
-   "com/vanipy/tengok/Ui.java": 27,
+   "com/vanipy/tengok/Ui.java": 33,
    "com/vanipy/tengok/VideoPanel.java": 0,
    "com/vanipy/tengok/ViewerActivity.java": 0,
    "com/vanipy/tengok/ZipIndex.java": 69,
