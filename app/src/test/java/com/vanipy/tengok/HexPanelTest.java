@@ -142,4 +142,79 @@ public class HexPanelTest {
         next.performClick();
         assertNotNull("the page past the end is empty", find(view, TextView.class, "(empty file)"));
     }
+
+    /** A stream that refuses to skip, so the page reader has to walk it a byte at a time. */
+    private static InputStream stubborn(final byte[] data) {
+        final java.io.ByteArrayInputStream in = new java.io.ByteArrayInputStream(data);
+        return new InputStream() {
+            @Override public int read() {
+                return in.read();
+            }
+
+            @Override public int read(byte[] b, int off, int len) {
+                return in.read(b, off, len);
+            }
+
+            @Override public long skip(long n) {
+                return 0;            // this provider will not seek
+            }
+        };
+    }
+
+    @Test public void aProviderThatWillNotSkipStillReachesTheRightPage() {
+        byte[] data = new byte[5000];
+        for (int i = 0; i < data.length; i++) data[i] = (byte) (i & 0xFF);
+        Source noSkip = new Source() {
+            @Override public InputStream open() { return stubborn(data); }
+        };
+        View view = HexPanel.build(ctx, noSkip);
+        Button next = find(view, Button.class, "Next");
+        assertNotNull(next);
+        next.performClick();
+        assertTrue("page two starts at 0x1000",
+                find(view, TextView.class, "00001000").getText().toString().contains("00001000"));
+    }
+
+    @Test public void aProviderThatWillNotSkipAndHasNothingLeftShowsAnEmptyPage() {
+        Source noSkip = new Source() {
+            @Override public InputStream open() { return stubborn(new byte[0]); }
+        };
+        View view = HexPanel.build(ctx, noSkip);
+        Button next = find(view, Button.class, "Next");
+        assertNotNull("the panel is up", next);
+        next.performClick();
+        assertNotNull("and it still says which page it is on",
+                find(view, TextView.class, "page"));
+    }
+
+    @Test public void aPreviousClickOnTheFirstPageStaysOnTheFirstPage() {
+        byte[] data = new byte[5000];
+        View view = HexPanel.build(ctx, new Source.BytesSource("big.bin", data));
+        Button prev = find(view, Button.class, "Previous");
+        assertFalse("the button is off on the first page", prev.isEnabled());
+        // the guard behind it, reached the way a stray call would reach it
+        org.robolectric.Shadows.shadowOf(prev).getOnClickListener().onClick(prev);
+        assertTrue(find(view, TextView.class, "page 1").getText().toString().contains("page 1"));
+    }
+
+    @Test public void aStreamThatFailsOnCloseSaysTheReadCouldNotHappen() {
+        Source closing = new Source() {
+            @Override public InputStream open() {
+                return new InputStream() {
+                    private int at;
+
+                    @Override public int read() {
+                        return at++ < 4 ? 'a' : -1;
+                    }
+
+                    @Override public void close() throws IOException {
+                        throw new IOException("the provider dropped the stream");
+                    }
+                };
+            }
+        };
+        View view = HexPanel.build(ctx, closing);
+        assertNotNull("the panel says the read did not finish",
+                find(view, TextView.class, "could not read"));
+    }
 }
