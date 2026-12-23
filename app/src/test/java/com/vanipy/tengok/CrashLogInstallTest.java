@@ -114,4 +114,21 @@ public class CrashLogInstallTest {
             f.delete();
         }
     }
+
+    @Test public void aCrashThatCannotBeWrittenDownIsStillPassedOn() throws Exception {
+        final AtomicInteger passedOn = new AtomicInteger();
+        before = (t, e) -> passedOn.incrementAndGet();
+        Thread.setDefaultUncaughtExceptionHandler(before);
+        CrashLog.install(ctx);
+        File f = CrashLog.file(ctx);
+        f.delete();
+        assertTrue("a directory sits where the crash file should be", f.mkdirs());
+        try {
+            Thread.getDefaultUncaughtExceptionHandler().uncaughtException(
+                    new Thread("worker-3"), new IllegalStateException("boom"));
+        } finally {
+            f.delete();
+        }
+        assertEquals("the previous handler still runs when the write fails", 1, passedOn.get());
+    }
 }
