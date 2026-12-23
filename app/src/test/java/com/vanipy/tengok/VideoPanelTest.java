@@ -6,23 +6,106 @@ import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
+import androidx.media3.common.Player;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.VideoSize;
+import androidx.media3.exoplayer.ExoPlayer;
+
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 
-/** The video screen: what it says when there is nothing playable, and its release. */
+/** The video screen: the player's callbacks, the play button, the seek bar and the letterboxing. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34)
+@Config(sdk = 34, shadows = {VideoPanelTest.FakeBuilder.class})
 public class VideoPanelTest {
 
     private final Context ctx = RuntimeEnvironment.getApplication();
+
+    /** Stands in for the media player so the screen's own logic is what runs. */
+    public static class FakePlayer implements InvocationHandler {
+        static FakePlayer current;
+        final List<Player.Listener> listeners = new ArrayList<>();
+        boolean playing;
+        long position;
+        long duration = 5000;
+        final List<Long> seeks = new ArrayList<>();
+        boolean released;
+
+        static FakePlayer install() {
+            current = new FakePlayer();
+            FakeBuilder.player = (ExoPlayer) Proxy.newProxyInstance(
+                    ExoPlayer.class.getClassLoader(), new Class<?>[] {ExoPlayer.class}, current);
+            return current;
+        }
+
+        @Override public Object invoke(Object proxy, Method m, Object[] args) {
+            switch (m.getName()) {
+                case "addListener": listeners.add((Player.Listener) args[0]); return null;
+                case "isPlaying": return playing;
+                case "getCurrentPosition": return position;
+                case "getDuration": return duration;
+                case "seekTo": seeks.add(((Number) args[0]).longValue()); return null;
+                case "play": playing = true; return null;
+                case "pause": playing = false; return null;
+                case "release": released = true; return null;
+                case "getCurrentTracks": return Tracks.EMPTY;
+                case "getPlaybackState": return Player.STATE_READY;
+                case "hashCode": return System.identityHashCode(proxy);
+                case "equals": return proxy == args[0];
+                case "toString": return "FakePlayer";
+                default: return defaultValue(m.getReturnType());
+            }
+        }
+
+        private static Object defaultValue(Class<?> type) {
+            if (!type.isPrimitive()) return null;
+            if (type == boolean.class) return false;
+            if (type == long.class) return 0L;
+            if (type == int.class) return 0;
+            if (type == float.class) return 0f;
+            if (type == double.class) return 0d;
+            if (type == short.class) return (short) 0;
+            if (type == byte.class) return (byte) 0;
+            return '\0';
+        }
+
+        void state(int state) {
+            for (Player.Listener l : new ArrayList<>(listeners)) l.onPlaybackStateChanged(state);
+        }
+
+        void size(int w, int h, float ratio) {
+            for (Player.Listener l : new ArrayList<>(listeners)) {
+                l.onVideoSizeChanged(new VideoSize(w, h, 0, ratio));
+            }
+        }
+    }
+
+    @Implements(ExoPlayer.Builder.class)
+    public static class FakeBuilder {
+        static ExoPlayer player;
+
+        @Implementation
+        protected ExoPlayer build() {
+            return player;
+        }
+    }
 
     private static void collect(View v, java.util.List<View> out) {
         out.add(v);
@@ -42,7 +125,25 @@ public class VideoPanelTest {
         return null;
     }
 
+    private static void settle(long ms) {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private Source clip() throws Exception {
+        File f = new File(ctx.getCacheDir(), "clip.mp4");
+        try (FileOutputStream out = new FileOutputStream(f)) {
+            out.write(new byte[] {0, 0, 0, 0x18, 'f', 't', 'y', 'p'});
+        }
+        return new Source.FileSource(f);
+    }
+
+    @After public void clear() {
+        FakeBuilder.player = null;
+        FakePlayer.current = null;
+    }
+
     @Test public void aSourceWithNothingPlayableSaysTheDeviceCannotPlayIt() {
+        FakePlayer.install();
         VideoPanel panel = new VideoPanel();
         View root = panel.build(ctx, new Source.BytesSource("clip.mp4", new byte[0]));
         assertNotNull(find(root, TextView.class, "clip.mp4"));
@@ -53,16 +154,78 @@ public class VideoPanelTest {
         panel.release();
     }
 
-    @Test public void aFileOnDiskIsHandedToThePlayer() throws Exception {
-        File f = new File(ctx.getCacheDir(), "clip.mp4");
-        try (FileOutputStream out = new FileOutputStream(f)) {
-            out.write(new byte[] {0, 0, 0, 0x18, 'f', 't', 'y', 'p'});
-        }
+    @Test public void aReadyFileShowsItsLengthAndPlaysAndPauses() throws Exception {
+        FakePlayer player = FakePlayer.install();
         VideoPanel panel = new VideoPanel();
-        View root = panel.build(ctx, new Source.FileSource(f));
-        assertNotNull(find(root, TextView.class, "clip.mp4"));
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        assertNotNull(find(root, TextView.class, "0:00 / 0:05"));
+        Button play = find(root, Button.class, "Play");
+        assertTrue("now it can be played", play.isEnabled());
+        assertNotNull("a silent file says so",
+                find(root, TextView.class, "silent file, no audio track"));
+
+        play.performClick();
+        assertTrue(player.playing);
+        assertEquals("Pause", play.getText().toString());
+        player.position = 2000;
+        settle(600);
+        assertNotNull(find(root, TextView.class, "0:02 / 0:05"));
+
+        play.performClick();
+        assertFalse(player.playing);
+        assertEquals("Play", play.getText().toString());
         panel.release();
+        assertTrue(player.released);
+    }
+
+    @Test public void theSeekBarMovesThePlayerOnlyWhenDragged() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        SeekBar seek = find(root, SeekBar.class, null);
+        assertNotNull(seek);
+        assertEquals(5000, seek.getMax());
+        seek.setProgress(1500);
+        assertTrue("a programmatic move does not seek", player.seeks.isEmpty());
+        android.widget.SeekBar.OnSeekBarChangeListener l =
+                org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener();
+        l.onProgressChanged(seek, 3000, true);
+        assertEquals(java.util.Collections.singletonList(3000L), player.seeks);
+        l.onStartTrackingTouch(seek);
+        l.onStopTrackingTouch(seek);
+        assertNotNull(find(root, TextView.class, "0:03 / 0:05"));
         panel.release();
-        assertNotNull(root);
+    }
+
+    @Test public void theFrameSizeLetterboxesTheSurface() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        player.size(1920, 1080, 1f);
+        root.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 600, 600);
+        settle(50);
+        android.view.TextureView surface = find(root, android.view.TextureView.class, null);
+        assertNotNull(surface);
+        assertTrue("the surface is letterboxed inside the stage",
+                surface.getLayoutParams().width <= 600 && surface.getLayoutParams().height <= 600);
+        panel.release();
+    }
+
+    @Test public void theEndOfTheFilePutsTheButtonBack() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        Button play = find(root, Button.class, "Play");
+        play.performClick();
+        assertEquals("Pause", play.getText().toString());
+        player.state(Player.STATE_ENDED);
+        assertEquals("Play", play.getText().toString());
+        panel.release();
     }
 }
