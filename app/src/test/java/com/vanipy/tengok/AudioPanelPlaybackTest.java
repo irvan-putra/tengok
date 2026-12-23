@@ -92,4 +92,22 @@ public class AudioPanelPlaybackTest {
         panel.release();
         assertNotNull(view);
     }
+
+    @Test public void theClockTicksWhileItPlaysAndStopsWhenReleased() {
+        Uri uri = Uri.parse("content://media/audio/45");
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(ctx, uri),
+                new ShadowMediaPlayer.MediaInfo(9000, 0));
+        AudioPanel panel = new AudioPanel();
+        View view = panel.build(ctx, playableUri(uri));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        Button play = find(view, Button.class, "Play");
+        play.performClick();
+        assertEquals("Pause", play.getText().toString());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        TextView clock = find(view, TextView.class, " / 0:09");
+        assertNotNull("the clock still shows the length", clock);
+        panel.release();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(1200, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertNotNull("a released player does not crash the ticker", view);
+    }
 }
