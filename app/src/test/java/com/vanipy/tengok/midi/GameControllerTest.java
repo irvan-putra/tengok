@@ -284,7 +284,7 @@ public class GameControllerTest {
         c.release();
     }
 
-    @Test public void aSongWithSmpteTimingSaysItCannotBePlayedHere() {
+    @Test public void aSongWithSmpteTimingSaysItCannotBePlayedHere() throws Exception {
         MidiFile m = song(0, 3, 0.5);
         m.smpte = true;
         GameController c = game(m, 0, null);
@@ -294,6 +294,26 @@ public class GameControllerTest {
                 find(c.view(), TextView.class, "SMPTE timing"));
         Button play = find(c.view(), Button.class, "play");
         assertFalse("and the play control is disabled", play.isEnabled());
+        // the lane and the keyboard are still there, so every one of them has to
+        // stop at its own guard: this round has no scoring to judge against
+        layOut(c.view());
+        GameView lane = find(c.view(), GameView.class, null);
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent tap = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 100f, 100f, 0);
+        lane.dispatchTouchEvent(tap);
+        tap.recycle();
+        for (String name : new String[] {"togglePlay", "cycleSpeed", "updateScoreLine",
+                "onSkipToNext", "finishRound"}) {
+            java.lang.reflect.Method mm = GameController.class.getDeclaredMethod(name);
+            mm.setAccessible(true);
+            mm.invoke(c);
+        }
+        java.lang.reflect.Method scrub = GameController.class.getDeclaredMethod("scrubTo", int.class);
+        scrub.setAccessible(true);
+        scrub.invoke(c, 100);
+        settle(40);
+        assertNotNull("the screen is still up and still says why",
+                find(c.view(), TextView.class, "SMPTE timing"));
         c.release();
     }
 
