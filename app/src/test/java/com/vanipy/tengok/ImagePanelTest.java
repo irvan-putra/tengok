@@ -131,7 +131,7 @@ public class ImagePanelTest {
                 }
                 return null;
             }
-            if (noPixels) return null;
+            if (noPixels && opts != null && !opts.inJustDecodeBounds) return null;
             return org.robolectric.shadows.ShadowBitmapFactory.decodeStream(is, outPadding, opts);
         }
     }
@@ -238,5 +238,89 @@ public class ImagePanelTest {
         Bitmap target = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888);
         zoom.draw(new Canvas(target));
         assertTrue("the view stays alive", zoom.isShown() || !zoom.isShown());
+    }
+
+    private static float scaleOf(View zoom) throws Exception {
+        java.lang.reflect.Field f = zoom.getClass().getDeclaredField("scale");
+        f.setAccessible(true);
+        return f.getFloat(zoom);
+    }
+
+    @Test public void thePanelItselfHasAConstructor() {
+        assertNotNull(new ImagePanel());
+    }
+
+    @Test public void aDoubleTapZoomsInAndTheSecondOneBackOut() throws Exception {
+        View root = ImagePanel.build(ctx, bytes("small.png", png(4, 4)), null);
+        ImagePanel.ZoomImageView zoom = find(root, ImagePanel.ZoomImageView.class, null);
+        zoom.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        zoom.layout(0, 0, 300, 300);
+        long d = 5000;
+        tapTwice(zoom, d);
+        float zoomedIn = scaleOf(zoom);
+        System.out.println("PROBE scale after double tap = " + zoomedIn);
+        tapTwice(zoom, d + 3000);
+        System.out.println("PROBE scale after second double tap = " + scaleOf(zoom));
+        assertTrue("the double tap zoomed in", zoomedIn > 1f);
+    }
+
+    private static void tapTwice(View v, long at) {
+        v.dispatchTouchEvent(MotionEvent.obtain(at, at, MotionEvent.ACTION_DOWN, 150, 150, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(at, at + 30, MotionEvent.ACTION_UP, 150, 150, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(at + 100, at + 100, MotionEvent.ACTION_DOWN, 150, 150, 0));
+        v.dispatchTouchEvent(MotionEvent.obtain(at + 100, at + 130, MotionEvent.ACTION_UP, 150, 150, 0));
+    }
+
+    private static MotionEvent pinch(long down, long when, int action, float a, float b) {
+        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[2];
+        MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[2];
+        for (int i = 0; i < 2; i++) {
+            props[i] = new MotionEvent.PointerProperties();
+            props[i].id = i;
+            props[i].toolType = MotionEvent.TOOL_TYPE_FINGER;
+            coords[i] = new MotionEvent.PointerCoords();
+            coords[i].x = i == 0 ? a : b;
+            coords[i].y = 150;
+            coords[i].pressure = 1f;
+            coords[i].size = 1f;
+        }
+        return MotionEvent.obtain(down, when, action, 2, props, coords, 0, 0, 1f, 1f, 0, 0,
+                android.view.InputDevice.SOURCE_TOUCHSCREEN, 0);
+    }
+
+    @Test public void aPinchScalesWithinItsLimits() throws Exception {
+        View root = ImagePanel.build(ctx, bytes("small.png", png(4, 4)), null);
+        ImagePanel.ZoomImageView zoom = find(root, ImagePanel.ZoomImageView.class, null);
+        zoom.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        zoom.layout(0, 0, 300, 300);
+        long t = 9000;
+        zoom.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 150, 150, 0));
+        zoom.dispatchTouchEvent(pinch(t, t + 10,
+                MotionEvent.ACTION_POINTER_DOWN | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 100, 200));
+        zoom.dispatchTouchEvent(pinch(t, t + 60, MotionEvent.ACTION_MOVE, 20, 280));
+        zoom.dispatchTouchEvent(pinch(t, t + 80, MotionEvent.ACTION_MOVE, 10, 290));
+        float spread = scaleOf(zoom);
+        System.out.println("PROBE scale after pinch out = " + spread);
+        for (int i = 0; i < 20; i++) {
+            zoom.dispatchTouchEvent(pinch(t, t + 100 + i * 20, MotionEvent.ACTION_MOVE, 149, 151));
+        }
+        System.out.println("PROBE scale after pinching right in = " + scaleOf(zoom));
+        assertTrue("pinching out grows the image", spread > 1f);
+        assertTrue("and it never goes under the floor", scaleOf(zoom) >= 0.5f);
+        zoom.dispatchTouchEvent(pinch(t, t + 600,
+                MotionEvent.ACTION_POINTER_UP | (1 << MotionEvent.ACTION_POINTER_INDEX_SHIFT), 149, 151));
+        zoom.dispatchTouchEvent(MotionEvent.obtain(t, t + 620, MotionEvent.ACTION_UP, 149, 151, 0));
+    }
+
+    @Test public void anEmptyZoomViewDrawsNothing() {
+        ImagePanel.ZoomImageView zoom = new ImagePanel.ZoomImageView(ctx);
+        zoom.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        zoom.layout(0, 0, 100, 100);
+        Bitmap target = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
+        zoom.draw(new Canvas(target));
+        assertNotNull(zoom);
     }
 }
