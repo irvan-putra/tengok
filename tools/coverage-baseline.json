@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 29694,
-  "branches": 2561,
+  "instructions": 29729,
+  "branches": 2563,
   "functions": 595,
-  "lines": 4753
+  "lines": 4760
  },
  "files": {
   "instructions": {
@@ -32,7 +32,7 @@
    "com/vanipy/tengok/TextPanel.java": 156,
    "com/vanipy/tengok/Ui.java": 170,
    "com/vanipy/tengok/VideoPanel.java": 751,
-   "com/vanipy/tengok/ViewerActivity.java": 1531,
+   "com/vanipy/tengok/ViewerActivity.java": 1567,
    "com/vanipy/tengok/ZipIndex.java": 640,
    "com/vanipy/tengok/midi/CameraPlan.java": 657,
    "com/vanipy/tengok/midi/GameController.java": 1485,
@@ -46,7 +46,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 1392,
    "com/vanipy/tengok/midi/MidiWriter.java": 574,
    "com/vanipy/tengok/midi/PianoRollView.java": 507,
-   "com/vanipy/tengok/midi/TonePlayer.java": 152
+   "com/vanipy/tengok/midi/TonePlayer.java": 151
   },
   "branches": {
    "com/vanipy/tengok/AudioPanel.java": 17,
@@ -72,7 +72,7 @@
    "com/vanipy/tengok/SvgPanel.java": 42,
    "com/vanipy/tengok/TextPanel.java": 6,
    "com/vanipy/tengok/VideoPanel.java": 54,
-   "com/vanipy/tengok/ViewerActivity.java": 106,
+   "com/vanipy/tengok/ViewerActivity.java": 108,
    "com/vanipy/tengok/ZipIndex.java": 63,
    "com/vanipy/tengok/midi/CameraPlan.java": 44,
    "com/vanipy/tengok/midi/GameController.java": 115,
@@ -156,7 +156,7 @@
    "com/vanipy/tengok/TextPanel.java": 34,
    "com/vanipy/tengok/Ui.java": 36,
    "com/vanipy/tengok/VideoPanel.java": 139,
-   "com/vanipy/tengok/ViewerActivity.java": 332,
+   "com/vanipy/tengok/ViewerActivity.java": 339,
    "com/vanipy/tengok/ZipIndex.java": 69,
    "com/vanipy/tengok/midi/CameraPlan.java": 105,
    "com/vanipy/tengok/midi/GameController.java": 272,
