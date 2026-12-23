@@ -9,6 +9,7 @@ import android.provider.OpenableColumns;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -18,6 +19,14 @@ import java.io.InputStream;
  * FileSource exist for debug fixtures and tests only.
  */
 public abstract class Source {
+
+    /** A remembered share that will not open any more: the fix is picking it again. */
+    public static class AccessLost extends IOException {
+        public AccessLost(String message) {
+            super(message);
+        }
+    }
+
     public String name = "file";
     public long size = -1;
 
@@ -127,7 +136,17 @@ public abstract class Source {
 
         @Override
         public InputStream open() throws IOException {
-            InputStream in = ctx.getContentResolver().openInputStream(uri);
+            InputStream in;
+            try {
+                in = ctx.getContentResolver().openInputStream(uri);
+            } catch (FileNotFoundException e) {
+                // A content Uri that will not open means the share behind it is
+                // gone: the app that granted it was uninstalled, Android dropped
+                // the persisted grant, or its provider is invisible to tengok.
+                // Typed, so the viewer can offer the one fix (pick it again)
+                // without reading the message Android happened to use.
+                throw new AccessLost(e.getMessage());
+            }
             if (in == null) throw new IOException("the provider returned no stream");
             return in;
         }

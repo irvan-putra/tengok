@@ -106,7 +106,7 @@ public class ViewerActivity extends Activity {
                 throw new SecurityException("simulated lost grant");
             }
             if (Flags.debug && getIntent().getBooleanExtra("fail_open_provider", false)) {
-                throw new FileNotFoundException("No content provider: content://simulated/gone");
+                throw new Source.AccessLost("No content provider: content://simulated/gone");
             }
             head = source.head(8192);
         } catch (SecurityException e) {
@@ -117,19 +117,17 @@ public class ViewerActivity extends Activity {
             // further read of this Uri would fail the same way.
             showAccessLost(e);
             return;
+        } catch (Source.AccessLost e) {
+            // A content Uri whose provider Android can no longer resolve (the
+            // sharing app was uninstalled, or its provider is invisible to
+            // tengok under package visibility) arrives here as its own type. It
+            // is the same situation as a lost grant - a remembered share whose
+            // one-time access died - so it gets the same fail-safe: pick the
+            // file again, no hex fallback.
+            showAccessLost(e);
+            return;
         } catch (FileNotFoundException e) {
-            // A content:// Uri whose provider Android can no longer resolve
-            // (the sharing app was uninstalled, or its provider is invisible
-            // to tengok under package visibility) fails here with
-            // "No content provider: ..." rather than SecurityException. It is
-            // the same situation as a lost grant - a remembered share whose
-            // one-time access died with the process - so it gets the same
-            // fail-safe: pick the file again, no hex fallback.
-            if (e.getMessage() != null && e.getMessage().startsWith("No content provider")) {
-                showAccessLost(e);
-            } else {
-                showError("tengok couldn't open this file", "open", e);
-            }
+            showError("tengok couldn't open this file", "open", e);
             return;
         } catch (IOException e) {
             showError("tengok couldn't open this file", "open", e);
@@ -373,6 +371,7 @@ public class ViewerActivity extends Activity {
                 "Android forgot the read access tengok was granted. "
                 + "Pick the file again from the home screen to keep viewing it. "
                 + "The file itself is exactly where it was."));
+        card.addView(Ui.muted(this, java.util.Objects.toString(e.getMessage(), "")));
         column.addView(card);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(column);
