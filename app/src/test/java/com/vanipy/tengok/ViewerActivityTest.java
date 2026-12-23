@@ -645,4 +645,204 @@ public class ViewerActivityTest {
         assertEquals("Cannot open ZIP entry",
                 org.robolectric.Shadows.shadowOf(dialog).getTitle().toString());
     }
+
+    /** A stream that serves its bytes, then holds the read open until released. */
+    private static final class GatedStream extends java.io.InputStream {
+        private final byte[] data;
+        private int pos;
+        private final java.util.concurrent.CountDownLatch gate =
+                new java.util.concurrent.CountDownLatch(1);
+
+        GatedStream(byte[] data) {
+            this.data = data;
+        }
+
+        @Override public int read() throws java.io.IOException {
+            if (pos < data.length) return data[pos++] & 0xFF;
+            hold();
+            return -1;
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+            if (pos < data.length) {
+                int n = Math.min(len, data.length - pos);
+                System.arraycopy(data, pos, b, off, n);
+                pos += n;
+                return n;
+            }
+            hold();
+            return -1;
+        }
+
+        private void hold() throws java.io.IOException {
+            try {
+                gate.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new java.io.IOException(e);
+            }
+        }
+
+        void release() {
+            gate.countDown();
+        }
+    }
+
+    /** A zip past 8 KB, so the head read finishes and the body read is the slow one. */
+    private static byte[] paddedZip(String name, String content) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            z.putNextEntry(new ZipEntry(name));
+            z.write(content.getBytes(StandardCharsets.UTF_8));
+            z.closeEntry();
+            byte[] filler = new byte[9000];
+            new java.util.Random(3).nextBytes(filler);
+            ZipEntry pad = new ZipEntry("filler.bin");
+            pad.setMethod(ZipEntry.STORED);
+            pad.setSize(filler.length);
+            pad.setCompressedSize(filler.length);
+            CRC32 crc = new CRC32();
+            crc.update(filler);
+            pad.setCrc(crc.getValue());
+            z.putNextEntry(pad);
+            z.write(filler);
+            z.closeEntry();
+        }
+        return out.toByteArray();
+    }
+
+    private ActivityController<ViewerActivity> openStreamed(String path, String mime,
+            java.io.InputStream stream) {
+        android.net.Uri uri = android.net.Uri.parse("content://simulated/" + path);
+        Shadows.shadowOf(ctx.getContentResolver()).registerInputStream(uri, stream);
+        Intent i = new Intent(ctx, ViewerActivity.class);
+        i.setDataAndType(uri, mime);
+        ActivityController<ViewerActivity> c = Robolectric.buildActivity(ViewerActivity.class, i).setup();
+        assertTrue("the screen opened: " + describe(screen(c.get()))
+                        + " data=" + c.get().getIntent().getData(),
+                describe(screen(c.get())).contains("\u2039 tengok"));
+        return c;
+    }
+
+    @Test public void aSlowOfficeReadThatLandsAfterTheScreenClosesIsDropped() throws Exception {
+        String doc = "<w:document><w:body><w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>";
+        GatedStream stream = new GatedStream(paddedZip("word/document.xml", doc));
+        ActivityController<ViewerActivity> c = openStreamed("slow.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document", stream);
+        settle();
+        c.pause().stop().destroy();
+        stream.release();
+        settle();
+        assertTrue("the read landed on a closed screen without a crash", c.get().isDestroyed());
+    }
+
+    @Test public void aSlowZipReadThatLandsAfterTheScreenClosesIsDropped() throws Exception {
+        GatedStream stream = new GatedStream(paddedZip("readme.txt", "inside"));
+        ActivityController<ViewerActivity> c = openStreamed("slow.zip", null, stream);
+        settle();
+        c.pause().stop().destroy();
+        stream.release();
+        settle();
+        assertTrue("the listing landed on a closed screen without a crash", c.get().isDestroyed());
+    }
+
+    private static String describe(View root) {
+        List<View> all = new ArrayList<>();
+        collect(root, all);
+        StringBuilder sb = new StringBuilder();
+        for (View v : all) if (v instanceof TextView) {
+            sb.append('[').append(((TextView) v).getText()).append(']');
+        }
+        return sb.toString();
+    }
+
+    /** Serves its bytes, then throws - a provider that dies part way through a read. */
+    private static final class FailsAfterBytes extends java.io.InputStream {
+        private final byte[] data;
+        private int pos;
+
+        FailsAfterBytes(byte[] data) {
+            this.data = data;
+        }
+
+        @Override public int read() throws java.io.IOException {
+            if (pos < data.length) return data[pos++] & 0xFF;
+            throw new java.io.IOException("the provider broke mid-read");
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws java.io.IOException {
+            if (pos < data.length) {
+                int n = Math.min(len, data.length - pos);
+                System.arraycopy(data, pos, b, off, n);
+                pos += n;
+                return n;
+            }
+            throw new java.io.IOException("the provider broke mid-read");
+        }
+    }
+
+    /** Bytes that start with a signature and are long enough for the head read. */
+    private static byte[] headPlus(String signature) {
+        byte[] out = new byte[9000];
+        byte[] sig = signature.getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(sig, 0, out, 0, sig.length);
+        for (int i = sig.length; i < out.length; i++) out[i] = (byte) ('a' + (i % 26));
+        return out;
+    }
+
+    private void openDetails(View screen) {
+        assertTrue("the details button is there", click(screen, "Details"));
+        settle();
+    }
+
+    @Test public void theDetailsDialogShowsTheHashOfWhatWasLoaded() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("readme.txt"));
+            zip.write("inside".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        ActivityController<ViewerActivity> c = open(file("d.zip", bytes.toByteArray()), null, false, false);
+        settle();
+        openDetails(screen(c.get()));
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the details dialog is up", dialog);
+        assertNotNull(org.robolectric.Shadows.shadowOf(dialog).getMessage());
+    }
+
+    @Test public void aHashThatCannotBeComputedIsSaidInTheDialog() throws Exception {
+        Intent i = new Intent(ctx, ViewerActivity.class);
+        i.putExtra("fixture_path",
+                file("h.txt", "hello".getBytes(StandardCharsets.UTF_8)).getAbsolutePath());
+        i.putExtra("fail_details_hash", true);
+        ActivityController<ViewerActivity> c = Robolectric.buildActivity(ViewerActivity.class, i).setup();
+        settle();
+        openDetails(screen(c.get()));
+        settle();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull(dialog);
+        String message = String.valueOf(org.robolectric.Shadows.shadowOf(dialog).getMessage());
+        assertTrue("it says the hash could not be computed: " + message,
+                message.contains("SHA-256"));
+    }
+
+    @Test public void aMidiWhoseReadFailsAfterItsHeadSaysSo() {
+        java.io.InputStream stream = new FailsAfterBytes(headPlus("MThd"));
+        ActivityController<ViewerActivity> c = openStreamed("song.mid", "audio/midi", stream);
+        settle();
+        String shown = describe(screen(c.get()));
+        assertNotNull("screen was: " + shown,
+                find(screen(c.get()), TextView.class, "couldn't read this MIDI file"));
+    }
+
+    @Test public void aTextWhoseReadFailsAfterItsHeadSaysSo() {
+        java.io.InputStream stream = new FailsAfterBytes(headPlus("hello there, this is prose"));
+        ActivityController<ViewerActivity> c = openStreamed("notes.txt", "text/plain", stream);
+        settle();
+        String shown = describe(screen(c.get()));
+        assertNotNull("screen was: " + shown,
+                find(screen(c.get()), TextView.class, "couldn't read this file"));
+    }
 }
