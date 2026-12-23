@@ -1,13 +1,13 @@
 {
  "totals": {
-  "instructions": 30292,
-  "branches": 2709,
-  "functions": 637,
-  "lines": 4874
+  "instructions": 30315,
+  "branches": 2710,
+  "functions": 643,
+  "lines": 4886
  },
  "files": {
   "instructions": {
-   "com/vanipy/tengok/AudioPanel.java": 399,
+   "com/vanipy/tengok/AudioPanel.java": 405,
    "com/vanipy/tengok/Convert.java": 154,
    "com/vanipy/tengok/ConvertPanel.java": 679,
    "com/vanipy/tengok/CrashLog.java": 358,
@@ -43,7 +43,7 @@
    "com/vanipy/tengok/midi/KeyWindow.java": 343,
    "com/vanipy/tengok/midi/MidiFile.java": 1398,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 229,
-   "com/vanipy/tengok/midi/MidiPanel.java": 1392,
+   "com/vanipy/tengok/midi/MidiPanel.java": 1409,
    "com/vanipy/tengok/midi/MidiWriter.java": 579,
    "com/vanipy/tengok/midi/PianoRollView.java": 507,
    "com/vanipy/tengok/midi/TonePlayer.java": 212
@@ -83,13 +83,13 @@
    "com/vanipy/tengok/midi/KeyWindow.java": 40,
    "com/vanipy/tengok/midi/MidiFile.java": 141,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 32,
-   "com/vanipy/tengok/midi/MidiPanel.java": 106,
+   "com/vanipy/tengok/midi/MidiPanel.java": 107,
    "com/vanipy/tengok/midi/MidiWriter.java": 30,
    "com/vanipy/tengok/midi/PianoRollView.java": 22,
    "com/vanipy/tengok/midi/TonePlayer.java": 8
   },
   "functions": {
-   "com/vanipy/tengok/AudioPanel.java": 21,
+   "com/vanipy/tengok/AudioPanel.java": 22,
    "com/vanipy/tengok/Convert.java": 4,
    "com/vanipy/tengok/ConvertPanel.java": 25,
    "com/vanipy/tengok/CrashLog.java": 9,
@@ -125,13 +125,13 @@
    "com/vanipy/tengok/midi/KeyWindow.java": 18,
    "com/vanipy/tengok/midi/MidiFile.java": 26,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 13,
-   "com/vanipy/tengok/midi/MidiPanel.java": 26,
+   "com/vanipy/tengok/midi/MidiPanel.java": 31,
    "com/vanipy/tengok/midi/MidiWriter.java": 7,
    "com/vanipy/tengok/midi/PianoRollView.java": 7,
    "com/vanipy/tengok/midi/TonePlayer.java": 15
   },
   "lines": {
-   "com/vanipy/tengok/AudioPanel.java": 86,
+   "com/vanipy/tengok/AudioPanel.java": 90,
    "com/vanipy/tengok/Convert.java": 28,
    "com/vanipy/tengok/ConvertPanel.java": 133,
    "com/vanipy/tengok/CrashLog.java": 68,
@@ -167,7 +167,7 @@
    "com/vanipy/tengok/midi/KeyWindow.java": 50,
    "com/vanipy/tengok/midi/MidiFile.java": 243,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 52,
-   "com/vanipy/tengok/midi/MidiPanel.java": 238,
+   "com/vanipy/tengok/midi/MidiPanel.java": 246,
    "com/vanipy/tengok/midi/MidiWriter.java": 62,
    "com/vanipy/tengok/midi/PianoRollView.java": 74,
    "com/vanipy/tengok/midi/TonePlayer.java": 62

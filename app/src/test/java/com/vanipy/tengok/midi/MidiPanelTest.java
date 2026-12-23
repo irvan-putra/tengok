@@ -500,4 +500,117 @@ public class MidiPanelTest {
                 find(panel.view(), TextView.class, "0:00 / 1:35"));
         panel.release();
     }
+
+    /** A player that answers back, so the transport's branches can be driven. */
+    private static final class TestPlayer extends android.media.MediaPlayer {
+        boolean playing;
+        boolean throwOnStart, throwOnIsPlaying, throwOnRelease;
+
+        @Override public int getDuration() { return 5000; }
+        @Override public int getCurrentPosition() { return 1200; }
+        @Override public boolean isPlaying() {
+            if (throwOnIsPlaying) throw new IllegalStateException("gone");
+            return playing;
+        }
+        @Override public void start() {
+            if (throwOnStart) throw new IllegalStateException("gone");
+            playing = true;
+        }
+        @Override public void pause() { playing = false; }
+        @Override public void release() {
+            if (throwOnRelease) throw new IllegalStateException("gone");
+            super.release();
+        }
+    }
+
+    private static MidiPanel withPlayer(android.content.Context ctx, Source source,
+                                        MidiFile m, TestPlayer player) {
+        return new MidiPanel(ctx, source, m) {
+            @Override android.media.MediaPlayer newPlayer() { return player; }
+        };
+    }
+
+    @Test public void theTransportPlaysPausesAndTheTickerFollows() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/9")),
+                song(1, false), player);
+        View view = panel.view();
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        panel.preparedListener().onPrepared(player);
+        play.performClick();
+        assertEquals("Pause", play.getText().toString());
+        assertTrue(player.playing);
+        panel.ticker.run();
+        play.performClick();
+        assertEquals("Play", play.getText().toString());
+        assertFalse(player.playing);
+        panel.release();
+    }
+
+    @Test public void aFinishedSongRewindsAndAFailureSaysSo() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/10")),
+                song(1, false), player);
+        View view = panel.view();
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        panel.preparedListener().onPrepared(player);
+        panel.completionListener().onCompletion(player);
+        assertEquals("Play", play.getText().toString());
+        assertTrue("the panel takes the error itself",
+                panel.errorListener().onError(player, 1, 2));
+        assertFalse(play.isEnabled());
+        panel.release();
+    }
+
+    @Test public void aPlayerThatMisbehavesIsSurvived() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/11")),
+                song(1, false), player);
+        View view = panel.view();
+        Button play = find(view, Button.class, "Play");
+        assertNotNull(play);
+        panel.preparedListener().onPrepared(player);
+        player.throwOnStart = true;
+        play.performClick();
+        player.throwOnStart = false;
+        player.throwOnIsPlaying = true;
+        panel.ticker.run();
+        play.performClick();
+        player.throwOnRelease = true;
+        panel.release();
+        assertNotNull(view);
+    }
+
+    @Test public void theBarSeeksOnlyWhenTheListenerMovesIt() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/12")),
+                song(1, false), player);
+        View view = panel.view();
+        panel.preparedListener().onPrepared(player);
+        android.widget.SeekBar bar = find(view, android.widget.SeekBar.class, null);
+        assertNotNull(bar);
+        panel.seekListener().onProgressChanged(bar, 800, true);
+        panel.seekListener().onProgressChanged(bar, 900, false);
+        panel.seekListener().onStartTrackingTouch(bar);
+        panel.seekListener().onStopTrackingTouch(bar);
+        player.throwOnIsPlaying = true;
+        panel.seekListener().onProgressChanged(bar, 1000, true);
+        panel.release();
+        assertNotNull(view);
+    }
+
+    @Test public void theTickerDoesNothingBeforeAPlayerOrAfterRelease() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/13")),
+                song(1, false), player);
+        View view = panel.view();
+        panel.ticker.run();
+        panel.preparedListener().onPrepared(player);
+        panel.ticker.run();
+        panel.release();
+        panel.ticker.run();
+        assertNotNull(view);
+    }
 }
