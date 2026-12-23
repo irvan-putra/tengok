@@ -101,4 +101,17 @@ public class CrashLogInstallTest {
         Files.write(f.toPath(), new byte[0]);
         assertNull("an empty file is not a report", CrashLog.read(ctx));
     }
+
+    @Test
+    public void aCrashFileThatCannotBeReadReadsAsNull() {
+        File f = new File(ctx.getFilesDir(), "last-crash.txt");
+        f.delete();
+        assertTrue("a directory sits where the crash file should be", f.mkdirs());
+        try {
+            assertNull(CrashLog.read(ctx));
+            assertEquals("", CrashLog.shareableReport(ctx));
+        } finally {
+            f.delete();
+        }
+    }
 }
