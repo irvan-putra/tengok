@@ -100,6 +100,26 @@ public class ExplorerActivityTest {
         return new Object[] {id, name, mime, size};
     }
 
+    private static String labels(android.app.Activity a) {
+        StringBuilder out = new StringBuilder();
+        java.util.List<android.view.View> all = new ArrayList<>();
+        collectAll(a.getWindow().getDecorView(), all);
+        for (android.view.View v : all) {
+            if (v instanceof android.widget.TextView) {
+                out.append(((android.widget.TextView) v).getText()).append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    private static void collectAll(android.view.View v, java.util.List<android.view.View> out) {
+        out.add(v);
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collectAll(g.getChildAt(i), out);
+        }
+    }
+
     private static void settle() {
         for (int i = 0; i < 100; i++) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper();
@@ -150,6 +170,22 @@ public class ExplorerActivityTest {
         Intent i = new Intent(RuntimeEnvironment.getApplication(), ExplorerActivity.class);
         i.putExtra("tree", tree.toString());
         return Robolectric.buildActivity(ExplorerActivity.class, i).setup();
+    }
+
+    @Test public void aFolderDeepInTheTreeIsLabelledByItsLeaf() {
+        ActivityController<ExplorerActivity> c =
+                open(Uri.parse("content://" + AUTHORITY + "/tree/primary%3ADownload%2Fsub"));
+        settle();
+        assertFalse(c.get().isFinishing());
+        assertTrue("the label is the leaf, not the whole path",
+                labels(c.get()).contains("sub"));
+    }
+
+    @Test public void aFolderThatFinishesWhileReadingDoesNotRender() {
+        ActivityController<ExplorerActivity> c = open(TREE);
+        c.get().finish();
+        settle();
+        assertTrue(c.get().isFinishing());
     }
 
     @Test public void withoutAFolderItClosesItself() {

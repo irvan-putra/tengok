@@ -186,6 +186,35 @@ public class MainActivityTest {
         ShadowAlertDialog shown = Shadows.shadowOf(dialog);
         assertEquals("Remove from recent files?", shown.getTitle().toString());
         assertTrue(shown.getMessage().toString().contains("tengok never deletes files"));
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertTrue("the entry is gone", Recents.list(ctx).isEmpty());
+        assertNotNull("home is shown again", find(screen(c2.get()), TextView.class, "Open a file"));
+    }
+
+    @Test public void aCrashWithNoExceptionLineStillGetsACard() throws Exception {
+        try (FileOutputStream out = new FileOutputStream(CrashLog.file(ctx))) {
+            out.write("something went wrong\n\tat tengok.Main\n".getBytes(StandardCharsets.UTF_8));
+        }
+        ActivityController<MainActivity> c = home();
+        assertNotNull(find(screen(c.get()), TextView.class, "tengok crashed last time"));
+        assertTrue("the card can still be dismissed",
+                click(screen(c.get()), "Dismiss"));
+    }
+
+    @Test public void sharingAnEmptyDiagnosticsLogSaysSo() throws Exception {
+        ActivityController<MainActivity> c = home();
+        // nothing has been logged yet: no file at all
+        java.io.File log = new java.io.File(ctx.getFilesDir(), "diag.log");
+        java.nio.file.Files.deleteIfExists(log.toPath());
+        assertTrue(click(screen(c.get()), "What tengok can open"));
+        assertTrue(click(screen(c.get()), "Share diagnostics"));
+        Intent chooser = Shadows.shadowOf(c.get()).getNextStartedActivity();
+        Intent send = (Intent) chooser.getParcelableExtra(Intent.EXTRA_INTENT);
+        assertNotNull(send);
+        assertTrue("an empty log says so instead of sending nothing: "
+                        + send.getStringExtra(Intent.EXTRA_TEXT),
+                send.getStringExtra(Intent.EXTRA_TEXT).contains("(no diagnostics yet)"));
     }
 
     @Test public void theCrashCardCanShareOrBeDismissed() throws Exception {
