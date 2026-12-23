@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 16293,
-  "branches": 1488,
+  "instructions": 16319,
+  "branches": 1494,
   "functions": 328,
-  "lines": 2352
+  "lines": 2356
  },
  "files": {
   "instructions": {
@@ -19,7 +19,7 @@
    "com/vanipy/tengok/Meta.java": 77,
    "com/vanipy/tengok/OfficePanel.java": 160,
    "com/vanipy/tengok/OfficeText.java": 1263,
-   "com/vanipy/tengok/PdfPanel.java": 630,
+   "com/vanipy/tengok/PdfPanel.java": 656,
    "com/vanipy/tengok/Recents.java": 194,
    "com/vanipy/tengok/SafeXml.java": 124,
    "com/vanipy/tengok/Sniffer.java": 749,
@@ -58,7 +58,7 @@
    "com/vanipy/tengok/Meta.java": 4,
    "com/vanipy/tengok/OfficePanel.java": 12,
    "com/vanipy/tengok/OfficeText.java": 157,
-   "com/vanipy/tengok/PdfPanel.java": 27,
+   "com/vanipy/tengok/PdfPanel.java": 33,
    "com/vanipy/tengok/Recents.java": 23,
    "com/vanipy/tengok/SafeXml.java": 10,
    "com/vanipy/tengok/Sniffer.java": 177,
@@ -135,7 +135,7 @@
    "com/vanipy/tengok/Meta.java": 11,
    "com/vanipy/tengok/OfficePanel.java": 33,
    "com/vanipy/tengok/OfficeText.java": 211,
-   "com/vanipy/tengok/PdfPanel.java": 128,
+   "com/vanipy/tengok/PdfPanel.java": 132,
    "com/vanipy/tengok/Recents.java": 35,
    "com/vanipy/tengok/SafeXml.java": 28,
    "com/vanipy/tengok/Sniffer.java": 85,

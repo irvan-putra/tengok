@@ -29,10 +29,14 @@ public class PdfPanelTest {
     public static class FakeRenderer {
         static int pages = 1;
         static boolean refuseOpen;
+        static boolean refuseSecurity;
+        static boolean noMessage;
+        static boolean throwOnClose;
 
         @org.robolectric.annotation.Implementation
         protected void __constructor__(android.os.ParcelFileDescriptor fd) throws IOException {
-            if (refuseOpen) throw new IOException("this PDF is damaged");
+            if (refuseSecurity) throw new SecurityException("no");
+            if (refuseOpen) throw new IOException(noMessage ? null : "this PDF is damaged");
         }
 
         @org.robolectric.annotation.Implementation
@@ -47,21 +51,24 @@ public class PdfPanelTest {
 
         @org.robolectric.annotation.Implementation
         protected void close() {
+            if (throwOnClose) throw new IllegalStateException("already gone");
         }
     }
 
     @org.robolectric.annotation.Implements(android.graphics.pdf.PdfRenderer.Page.class)
     public static class FakePage {
         static boolean refuseRender;
+        static int width = 600;
+        static int height = 800;
 
         @org.robolectric.annotation.Implementation
         protected int getWidth() {
-            return 600;
+            return width;
         }
 
         @org.robolectric.annotation.Implementation
         protected int getHeight() {
-            return 800;
+            return height;
         }
 
         @org.robolectric.annotation.Implementation
@@ -246,6 +253,97 @@ public class PdfPanelTest {
         assertNotNull("a page was drawn", image.getDrawable());
         assertNotNull(find(root, TextView.class, "Page view only"));
         panel.release();
+    }
+
+    @Test public void aProtectedPdfIsRefusedByItsOwnName() throws Exception {
+        FakeRenderer.pages = 1;
+        FakeRenderer.refuseSecurity = true;
+        try {
+            new PdfPanel().build(ctx, onDisk());
+            fail("a protected PDF was accepted");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("password protected"));
+        } finally {
+            FakeRenderer.refuseSecurity = false;
+        }
+    }
+
+    @Test public void aDamagedPdfWithNoReasonSaysOnlyThat() throws Exception {
+        FakeRenderer.pages = 1;
+        FakeRenderer.refuseOpen = true;
+        FakeRenderer.noMessage = true;
+        try {
+            new PdfPanel().build(ctx, onDisk());
+            fail("a damaged PDF was accepted");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().endsWith("cannot read"));
+        } finally {
+            FakeRenderer.refuseOpen = false;
+            FakeRenderer.noMessage = false;
+        }
+    }
+
+    @Test public void aHugePageIsScaledDownToStayInsideTheMemoryCap() throws Exception {
+        FakeRenderer.pages = 1;
+        FakePage.width = 600;
+        FakePage.height = 200000;
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        try {
+            PdfPanel panel = new PdfPanel();
+            View root = panel.build(host, onDisk());
+            host.setContentView(root);
+            settle();
+            ImageView image = find(root, ImageView.class, null);
+            assertNotNull("a page was drawn", image.getDrawable());
+            panel.release();
+        } finally {
+            FakePage.width = 600;
+            FakePage.height = 800;
+        }
+    }
+
+    @Test public void turningThePageThrowsAwayTheOldBitmap() throws Exception {
+        FakeRenderer.pages = 2;
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        PdfPanel panel = new PdfPanel();
+        View root = panel.build(host, onDisk());
+        host.setContentView(root);
+        settle();
+        find(root, Button.class, "Next").performClick();
+        settle();
+        assertNotNull(find(root, TextView.class, "Page 2 of 2"));
+        panel.release();
+    }
+
+    @Test public void anEngineThatWillNotCloseQuietlyIsIgnored() throws Exception {
+        FakeRenderer.pages = 1;
+        FakeRenderer.throwOnClose = true;
+        try {
+            PdfPanel panel = new PdfPanel();
+            panel.build(ctx, onDisk());
+            settle();
+            panel.release();
+            assertNotNull(panel);
+        } finally {
+            FakeRenderer.throwOnClose = false;
+        }
+    }
+
+    @Test public void aRenderThatIsAlreadyOutOfDateIsThrownAway() throws Exception {
+        FakeRenderer.pages = 3;
+        android.app.Activity host = org.robolectric.Robolectric
+                .buildActivity(android.app.Activity.class).setup().get();
+        PdfPanel panel = new PdfPanel();
+        View root = panel.build(host, onDisk());
+        host.setContentView(root);
+        Button next = find(root, Button.class, "Next");
+        next.performClick();
+        next.performClick();     // the first render is stale before it lands
+        panel.release();         // and now everything is stale
+        settle();
+        assertNotNull(find(root, TextView.class, "Page 3 of 3"));
     }
 
     @Test public void releasingTwiceIsSafe() throws Exception {
