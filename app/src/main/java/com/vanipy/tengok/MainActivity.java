@@ -30,8 +30,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         CrashLog.install(getApplicationContext());
         Intent intent = getIntent();
-        if (BuildConfig.DEBUG && intent != null
-                && intent.getBooleanExtra("debug_crash_test", false)) {
+        if (Flags.debug && intent.getBooleanExtra("debug_crash_test", false)) {
             throw new IllegalStateException("tengok debug crash test");
         }
         Uri incoming = extractUri(intent);
@@ -44,7 +43,7 @@ public class MainActivity extends Activity {
     }
 
     private static Uri extractUri(Intent intent) {
-        if (intent == null || intent.getAction() == null) return null;
+        if (intent.getAction() == null) return null;
         if (Intent.ACTION_VIEW.equals(intent.getAction())) return intent.getData();
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
             Uri u = intent.getParcelableExtra(Intent.EXTRA_STREAM);
@@ -60,7 +59,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // reopen count and list order change while a file is open; refresh on return
-        if (homeVisible && !showingAbout) showHome();
+        if (homeVisible) showHome();
     }
 
     @Override
@@ -333,14 +332,15 @@ public class MainActivity extends Activity {
     private void openViewer(Uri uri, String declaredType) {
         Intent view = new Intent(this, ViewerActivity.class);
         view.setDataAndType(uri, declaredType);
-        if (BuildConfig.DEBUG) {
-            view.putExtra("fail_details_hash",
-                    getIntent().getBooleanExtra("fail_details_hash", false));
-            view.putExtra("fail_open_grant",
-                    getIntent().getBooleanExtra("fail_open_grant", false));
-            view.putExtra("fail_open_provider",
-                    getIntent().getBooleanExtra("fail_open_provider", false));
-        }
+        // Read only by ViewerActivity's own DEBUG check, so setting them
+        // unconditionally changes nothing in a release build and leaves no
+        // branch that only one build type can reach.
+        view.putExtra("fail_details_hash",
+                getIntent().getBooleanExtra("fail_details_hash", false));
+        view.putExtra("fail_open_grant",
+                getIntent().getBooleanExtra("fail_open_grant", false));
+        view.putExtra("fail_open_provider",
+                getIntent().getBooleanExtra("fail_open_provider", false));
         startActivity(view);
     }
 }

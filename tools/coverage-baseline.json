@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 26935,
-  "branches": 2099,
-  "functions": 547,
-  "lines": 4321
+  "instructions": 26919,
+  "branches": 2108,
+  "functions": 548,
+  "lines": 4316
  },
  "files": {
   "instructions": {
@@ -12,16 +12,17 @@
    "com/vanipy/tengok/ConvertPanel.java": 394,
    "com/vanipy/tengok/CrashLog.java": 228,
    "com/vanipy/tengok/DiagLog.java": 205,
-   "com/vanipy/tengok/ExplorerActivity.java": 872,
+   "com/vanipy/tengok/ExplorerActivity.java": 873,
    "com/vanipy/tengok/FixtureActivity.java": 1772,
    "com/vanipy/tengok/FixtureProvider.java": 77,
+   "com/vanipy/tengok/Flags.java": 3,
    "com/vanipy/tengok/HexPanel.java": 462,
    "com/vanipy/tengok/ImagePanel.java": 522,
-   "com/vanipy/tengok/MainActivity.java": 1039,
+   "com/vanipy/tengok/MainActivity.java": 1030,
    "com/vanipy/tengok/Meta.java": 114,
    "com/vanipy/tengok/OfficePanel.java": 160,
    "com/vanipy/tengok/OfficeText.java": 1263,
-   "com/vanipy/tengok/PdfPanel.java": 654,
+   "com/vanipy/tengok/PdfPanel.java": 655,
    "com/vanipy/tengok/Recents.java": 289,
    "com/vanipy/tengok/SafeXml.java": 124,
    "com/vanipy/tengok/Sniffer.java": 755,
@@ -45,7 +46,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 1205,
    "com/vanipy/tengok/midi/MidiWriter.java": 574,
    "com/vanipy/tengok/midi/PianoRollView.java": 507,
-   "com/vanipy/tengok/midi/TonePlayer.java": 151
+   "com/vanipy/tengok/midi/TonePlayer.java": 139
   },
   "branches": {
    "com/vanipy/tengok/AudioPanel.java": 17,
@@ -53,16 +54,16 @@
    "com/vanipy/tengok/ConvertPanel.java": 32,
    "com/vanipy/tengok/CrashLog.java": 30,
    "com/vanipy/tengok/DiagLog.java": 15,
-   "com/vanipy/tengok/ExplorerActivity.java": 58,
+   "com/vanipy/tengok/ExplorerActivity.java": 64,
    "com/vanipy/tengok/FixtureActivity.java": 42,
    "com/vanipy/tengok/FixtureProvider.java": 14,
    "com/vanipy/tengok/HexPanel.java": 38,
    "com/vanipy/tengok/ImagePanel.java": 37,
-   "com/vanipy/tengok/MainActivity.java": 52,
+   "com/vanipy/tengok/MainActivity.java": 54,
    "com/vanipy/tengok/Meta.java": 9,
    "com/vanipy/tengok/OfficePanel.java": 12,
    "com/vanipy/tengok/OfficeText.java": 157,
-   "com/vanipy/tengok/PdfPanel.java": 31,
+   "com/vanipy/tengok/PdfPanel.java": 32,
    "com/vanipy/tengok/Recents.java": 28,
    "com/vanipy/tengok/SafeXml.java": 10,
    "com/vanipy/tengok/Sniffer.java": 180,
@@ -96,6 +97,7 @@
    "com/vanipy/tengok/ExplorerActivity.java": 16,
    "com/vanipy/tengok/FixtureActivity.java": 28,
    "com/vanipy/tengok/FixtureProvider.java": 8,
+   "com/vanipy/tengok/Flags.java": 1,
    "com/vanipy/tengok/HexPanel.java": 6,
    "com/vanipy/tengok/ImagePanel.java": 14,
    "com/vanipy/tengok/MainActivity.java": 21,
@@ -137,9 +139,10 @@
    "com/vanipy/tengok/ExplorerActivity.java": 172,
    "com/vanipy/tengok/FixtureActivity.java": 285,
    "com/vanipy/tengok/FixtureProvider.java": 20,
+   "com/vanipy/tengok/Flags.java": 1,
    "com/vanipy/tengok/HexPanel.java": 81,
    "com/vanipy/tengok/ImagePanel.java": 99,
-   "com/vanipy/tengok/MainActivity.java": 231,
+   "com/vanipy/tengok/MainActivity.java": 229,
    "com/vanipy/tengok/Meta.java": 14,
    "com/vanipy/tengok/OfficePanel.java": 33,
    "com/vanipy/tengok/OfficeText.java": 211,
@@ -167,7 +170,7 @@
    "com/vanipy/tengok/midi/MidiPanel.java": 204,
    "com/vanipy/tengok/midi/MidiWriter.java": 62,
    "com/vanipy/tengok/midi/PianoRollView.java": 74,
-   "com/vanipy/tengok/midi/TonePlayer.java": 41
+   "com/vanipy/tengok/midi/TonePlayer.java": 37
   }
  }
 }

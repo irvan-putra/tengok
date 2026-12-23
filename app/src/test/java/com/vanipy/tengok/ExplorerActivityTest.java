@@ -41,6 +41,8 @@ public class ExplorerActivityTest {
     public static class Docs extends ContentProvider {
         static final Map<String, List<Object[]>> FOLDERS = new HashMap<>();
         static RuntimeException failWith;
+        /** Slows the read so a test can make it land after the screen is gone. */
+        static long delayMs;
 
         @Override public boolean onCreate() {
             return true;
@@ -49,6 +51,13 @@ public class ExplorerActivityTest {
         @Override public Cursor query(Uri uri, String[] projection, String selection,
                 String[] args, String order) {
             if (failWith != null) throw failWith;
+            if (delayMs > 0) {
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
             String key = uri.toString();
             for (Map.Entry<String, List<Object[]>> e : FOLDERS.entrySet()) {
                 if (key.contains(e.getKey())) {
@@ -90,6 +99,7 @@ public class ExplorerActivityTest {
     @After public void clear() {
         Docs.FOLDERS.clear();
         Docs.failWith = null;
+        Docs.delayMs = 0;
     }
 
     private static Object[] dir(String id, String name) {
@@ -186,6 +196,64 @@ public class ExplorerActivityTest {
         c.get().finish();
         settle();
         assertTrue(c.get().isFinishing());
+    }
+
+    @Test public void aNameGivenWithTheFolderWins() {
+        Intent i = new Intent(RuntimeEnvironment.getApplication(), ExplorerActivity.class);
+        i.putExtra("tree", TREE.toString());
+        i.putExtra("tree_name", "Custom folder");
+        ActivityController<ExplorerActivity> c =
+                Robolectric.buildActivity(ExplorerActivity.class, i).setup();
+        settle();
+        assertTrue(labels(c.get()).contains("Custom folder"));
+    }
+
+    @Test public void anEmptyNameFallsBackToTheFoldersOwnName() {
+        Intent i = new Intent(RuntimeEnvironment.getApplication(), ExplorerActivity.class);
+        i.putExtra("tree", TREE.toString());
+        i.putExtra("tree_name", "");
+        ActivityController<ExplorerActivity> c =
+                Robolectric.buildActivity(ExplorerActivity.class, i).setup();
+        settle();
+        assertTrue("the empty name is ignored", labels(c.get()).contains("Download"));
+    }
+
+    @Test public void aResultWithNoFolderUriIsIgnored() {
+        ActivityController<ExplorerActivity> c = open(TREE);
+        settle();
+        c.get().onActivityResult(43, android.app.Activity.RESULT_OK, new Intent());
+        settle();
+        assertFalse(c.get().isFinishing());
+    }
+
+    @Test public void aRowWithNoNameOrTypeStillRenders() {
+        List<Object[]> root = new ArrayList<>();
+        root.add(new Object[] {"primary:Download/1", null, null, 12L});
+        root.add(new Object[] {"primary:Download/2", "", "", 34L});
+        Docs.FOLDERS.put("Download", root);
+        ActivityController<ExplorerActivity> c = open(TREE);
+        settle();
+        String shown = labels(c.get());
+        assertTrue("an unnamed entry is labelled, not blank: " + shown,
+                shown.contains("(unnamed)"));
+        assertFalse("no dangling separator when the type is missing: " + shown,
+                shown.contains("·"));
+    }
+
+    @Test public void aReadThatLandsAfterTheScreenIsClosingIsDropped() {
+        Docs.delayMs = 400;
+        ActivityController<ExplorerActivity> c = open(TREE);
+        c.get().finish();
+        settle();
+        assertTrue(c.get().isFinishing());
+    }
+
+    @Test public void aReadThatLandsAfterTheScreenIsGoneIsDropped() {
+        Docs.delayMs = 400;
+        ActivityController<ExplorerActivity> c = open(TREE);
+        c.pause().stop().destroy();
+        settle();
+        assertTrue(c.get().isDestroyed());
     }
 
     @Test public void withoutAFolderItClosesItself() {

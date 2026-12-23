@@ -93,7 +93,12 @@ public class AudioPanelTest {
     @Test public void aFileSourceIsPreparedFromItsPath() {
         Source withPath = new Source() {
             @Override public InputStream open() { return new ByteArrayInputStream(new byte[4]); }
-            @Override public java.io.File localFile() { return new java.io.File("/tmp/not-really-there.mp3"); }
+            @Override public java.io.File localFile() {
+                // a path in the app's own cache, not a fixed /tmp path: the
+                // test only needs a File object, and a literal /tmp path makes
+                // the test depend on the machine it runs on
+                return new java.io.File(ctx.getCacheDir(), "not-really-there.mp3");
+            }
         };
         withPath.name = "local.mp3";
         AudioPanel panel = new AudioPanel();

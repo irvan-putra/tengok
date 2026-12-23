@@ -192,6 +192,16 @@ public class MainActivityTest {
         assertNotNull("home is shown again", find(screen(c2.get()), TextView.class, "Open a file"));
     }
 
+    @Test public void aCrashLineThatSaysErrorIsShownToo() throws Exception {
+        try (FileOutputStream out = new FileOutputStream(CrashLog.file(ctx))) {
+            out.write(("something\njava.lang.OutOfMemoryError: no room\n")
+                    .getBytes(StandardCharsets.UTF_8));
+        }
+        ActivityController<MainActivity> c = home();
+        assertNotNull("the Error line is the one shown",
+                find(screen(c.get()), TextView.class, "OutOfMemoryError"));
+    }
+
     @Test public void aCrashWithNoExceptionLineStillGetsACard() throws Exception {
         try (FileOutputStream out = new FileOutputStream(CrashLog.file(ctx))) {
             out.write("something went wrong\n\tat tengok.Main\n".getBytes(StandardCharsets.UTF_8));
@@ -215,6 +225,29 @@ public class MainActivityTest {
         assertTrue("an empty log says so instead of sending nothing: "
                         + send.getStringExtra(Intent.EXTRA_TEXT),
                 send.getStringExtra(Intent.EXTRA_TEXT).contains("(no diagnostics yet)"));
+    }
+
+    @Test public void aResultWithNoFileIsHandledOnBothPaths() {
+        ActivityController<MainActivity> c = home();
+        // the real request codes, with a result that carries no file
+        c.get().onActivityResult(41, android.app.Activity.RESULT_OK, new Intent());
+        c.get().onActivityResult(42, android.app.Activity.RESULT_OK, new Intent());
+        c.get().onActivityResult(41, android.app.Activity.RESULT_CANCELED, null);
+        c.get().onActivityResult(42, android.app.Activity.RESULT_CANCELED, null);
+        // OK with no data at all, on both request codes
+        c.get().onActivityResult(41, android.app.Activity.RESULT_OK, null);
+        c.get().onActivityResult(42, android.app.Activity.RESULT_OK, null);
+        assertNotNull("the home screen is still there",
+                find(screen(c.get()), TextView.class, "Open a file"));
+    }
+
+    @Test public void comingBackFromAboutLeavesItOpen() {
+        ActivityController<MainActivity> c = home();
+        assertTrue(click(screen(c.get()), "What tengok can open"));
+        assertNotNull(find(screen(c.get()), TextView.class, "Something wrong?"));
+        c.pause().resume();
+        assertNotNull("about is still what is shown",
+                find(screen(c.get()), TextView.class, "Something wrong?"));
     }
 
     @Test public void theCrashCardCanShareOrBeDismissed() throws Exception {
@@ -248,6 +281,20 @@ public class MainActivityTest {
         send.putExtra(Intent.EXTRA_STREAM, Uri.parse("content://test.docs/document/b"));
         ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, send).setup();
         assertNull("the home screen is not shown", find(screen(c.get()), TextView.class, "Open a file"));
+    }
+
+    @Test public void theDebugCrashSwitchDoesNothingInAReleaseBuild() {
+        boolean shipped = Flags.debug;
+        Flags.debug = false;
+        try {
+            Intent i = new Intent(ctx, MainActivity.class);
+            i.putExtra("debug_crash_test", true);
+            ActivityController<MainActivity> c = Robolectric.buildActivity(MainActivity.class, i).setup();
+            assertNotNull("a release build ignores the debug switch",
+                    find(screen(c.get()), TextView.class, "Open a file"));
+        } finally {
+            Flags.debug = shipped;
+        }
     }
 
     @Test public void theDebugCrashSwitchCrashesOnPurpose() {
