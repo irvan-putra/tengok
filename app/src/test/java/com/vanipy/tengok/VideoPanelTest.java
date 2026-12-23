@@ -48,6 +48,7 @@ public class VideoPanelTest {
         long duration = 5000;
         final List<Long> seeks = new ArrayList<>();
         boolean released;
+        String throwOn;
 
         static FakePlayer install() {
             current = new FakePlayer();
@@ -57,6 +58,9 @@ public class VideoPanelTest {
         }
 
         @Override public Object invoke(Object proxy, Method m, Object[] args) {
+            if (throwOn != null && throwOn.equals(m.getName())) {
+                throw new IllegalStateException("the player is in the wrong state");
+            }
             switch (m.getName()) {
                 case "addListener": listeners.add((Player.Listener) args[0]); return null;
                 case "isPlaying": return playing;
@@ -92,6 +96,10 @@ public class VideoPanelTest {
             for (Player.Listener l : new ArrayList<>(listeners)) l.onPlaybackStateChanged(state);
         }
 
+        void error(androidx.media3.common.PlaybackException e) {
+            for (Player.Listener l : new ArrayList<>(listeners)) l.onPlayerError(e);
+        }
+
         void size(int w, int h, float ratio) {
             for (Player.Listener l : new ArrayList<>(listeners)) {
                 l.onVideoSizeChanged(new VideoSize(w, h, 0, ratio));
@@ -119,6 +127,19 @@ public class VideoPanelTest {
         protected int getType() {
             Integer t = TYPES.get(real);
             return t == null ? -1 : t;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T blank(Class<T> type) {
+        try {
+            Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+            java.lang.reflect.Field f = unsafeClass.getDeclaredField("theUnsafe");
+            f.setAccessible(true);
+            Object unsafe = f.get(null);
+            return (T) unsafeClass.getMethod("allocateInstance", Class.class).invoke(unsafe, type);
+        } catch (Exception e) {
+            throw new AssertionError("cannot make a " + type.getSimpleName(), e);
         }
     }
 
@@ -302,6 +323,64 @@ public class VideoPanelTest {
         Button play = find(root, Button.class, "Play");
         play.performClick();
         assertFalse("nothing was started", player.playing);
+        panel.release();
+    }
+
+    @Test public void aPlayerErrorIsReportedAndTheButtonGoesDead() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        player.error(blank(androidx.media3.common.PlaybackException.class));
+        assertNotNull(find(root, TextView.class, "could not play this video"));
+        Button play = find(root, Button.class, "Play");
+        assertFalse("nothing more can be played", play.isEnabled());
+        panel.release();
+    }
+
+    @Test public void aPlayerThatThrowsIsSurvivedAtEveryStep() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        Button play = find(root, Button.class, "Play");
+
+        player.throwOn = "isPlaying";
+        play.performClick();
+        settle(600);
+        assertNotNull("the clock is still there", find(root, TextView.class, " / "));
+
+        player.throwOn = "seekTo";
+        SeekBar seek = find(root, SeekBar.class, null);
+        org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener()
+                .onProgressChanged(seek, 1000, true);
+
+        player.throwOn = "release";
+        panel.release();
+        assertNotNull(root);
+    }
+
+    @Test public void aTrackGroupWithNothingInItIsSkipped() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        trackGroup(androidx.media3.common.C.TRACK_TYPE_AUDIO, 0);
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        player.state(Player.STATE_READY);
+        assertNotNull("an empty group is not sound",
+                find(root, TextView.class, "silent file, no audio track"));
+        panel.release();
+    }
+
+    @Test public void aLayoutPassWithNoFrameSizeLeavesTheSurfaceAlone() throws Exception {
+        FakePlayer player = FakePlayer.install();
+        VideoPanel panel = new VideoPanel();
+        View root = panel.build(ctx, clip());
+        root.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 400, 400);
+        settle(20);
+        android.view.TextureView surface = find(root, android.view.TextureView.class, null);
+        assertNotNull(surface);
         panel.release();
     }
 
