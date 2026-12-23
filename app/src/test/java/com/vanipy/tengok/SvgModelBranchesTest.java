@@ -357,4 +357,44 @@ public class SvgModelBranchesTest {
         SvgModel m = parse(wrap("<text font-weight='500'>a</text>"));
         assertFalse(m.items.get(0).bold);
     }
+
+    @Test public void stylePropertiesFallBackToTheirDefaults() throws Exception {
+        SvgModel m = parse(wrap("<rect width='1' height='1' stroke-linecap='butt' stroke-linejoin='miter' "
+                + "font-style='normal' font-weight='normal'/>"));
+        SvgModel.Item it = m.items.get(0);
+        assertEquals(0, it.cap);
+        assertEquals(0, it.join);
+        assertFalse(it.bold);
+        assertFalse(it.italic);
+    }
+
+    @Test public void aStyleDeclarationWithoutAColonIsIgnored() throws Exception {
+        SvgModel m = parse(wrap("<rect width='1' height='1' style='fill;stroke:#f00'/>"));
+        assertEquals(0xFFFF0000, m.items.get(0).stroke);
+        assertEquals(0xFF000000, m.items.get(0).fill);
+    }
+
+    @Test public void rgbWithALeadingSeparatorStillReads() {
+        assertEquals(0xFF000000, SvgModel.color("rgb( 0 0 0)", 0));
+    }
+
+    @Test public void aNumberTooBigToRepresentReadsAsZero() {
+        assertArrayEquals(new float[]{0}, SvgModel.numbers("1e999"), 0f);
+    }
+
+    @Test public void aTinyArcStillDrawsOneSegment() {
+        SvgModel.PathBuilder b = SvgModel.parsePath("M0 0 A1000 1000 0 0 1 0.001 0");
+        assertTrue(b.opCount() > 1);
+    }
+
+    @Test public void aNumberAfterACloseIsIgnored() {
+        assertEquals(0, SvgModel.parsePath("Z 5").opCount());
+    }
+
+    @Test public void aPathStopsAddingOperationsAtTheLimit() {
+        StringBuilder b = new StringBuilder("M0 0");
+        for (int i = 0; i < 400_001; i++) b.append(" L1 1");
+        SvgModel.PathBuilder built = SvgModel.parsePath(b.toString());
+        assertEquals(SvgModel.MAX_PATH_OPS, built.opCount());
+    }
 }
