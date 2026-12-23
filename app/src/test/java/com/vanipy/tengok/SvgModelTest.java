@@ -112,4 +112,30 @@ public class SvgModelTest {
         assertEquals(SvgModel.MAX_ITEMS, big.items.size());
         assertTrue(big.truncated);
     }
+
+    @Test public void everyAwkwardNumberIsReadOrRefused() {
+        assertEquals(100000f, SvgModel.num("1e5", -1), 0.001f);
+        assertEquals(0.04f, SvgModel.num("4e-2", -1), 0.001f);
+        assertEquals(3f, SvgModel.num("+3", -1), 0.001f);
+        assertEquals(0.5f, SvgModel.num(".5", -1), 0.001f);
+        assertEquals(-7f, SvgModel.num(" -7 ", -1), 0.001f);
+        assertEquals("a word is not a number", -1f, SvgModel.num("wide", -1), 0.001f);
+        assertTrue("an exponent with no digits still reads a finite number",
+                Float.isFinite(SvgModel.num("1e", -1)));
+        assertTrue("an exponent sign with no digits still reads a finite number",
+                Float.isFinite(SvgModel.num("1e+", -1)));
+        assertEquals("too large to represent falls back", -1f, SvgModel.num("1e400", -1), 0.001f);
+        assertEquals(96f, SvgModel.num("1in", -1), 0.001f);
+        assertEquals(16f, SvgModel.num("1em", -1), 0.001f);
+    }
+
+    @Test public void theScannerStepsOverWhitespaceAndStopsAtWords() {
+        SvgModel.NumberScanner sc = new SvgModel.NumberScanner("  1,\t2\n3 , 4 word 5");
+        assertEquals(1f, sc.next(), 0.001f);
+        assertEquals(2f, sc.next(), 0.001f);
+        assertEquals(3f, sc.next(), 0.001f);
+        assertEquals(4f, sc.next(), 0.001f);
+        assertNull("a word ends the run of numbers", sc.next());
+        assertEquals(-0.5f, new SvgModel.NumberScanner("-.5 -0.25 0").next(), 0.001f);
+    }
 }
