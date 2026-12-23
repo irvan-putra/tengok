@@ -1,13 +1,13 @@
 {
  "totals": {
-  "instructions": 30219,
-  "branches": 2703,
-  "functions": 625,
-  "lines": 4860
+  "instructions": 30263,
+  "branches": 2708,
+  "functions": 633,
+  "lines": 4871
  },
  "files": {
   "instructions": {
-   "com/vanipy/tengok/AudioPanel.java": 355,
+   "com/vanipy/tengok/AudioPanel.java": 399,
    "com/vanipy/tengok/Convert.java": 154,
    "com/vanipy/tengok/ConvertPanel.java": 679,
    "com/vanipy/tengok/CrashLog.java": 358,
@@ -49,7 +49,7 @@
    "com/vanipy/tengok/midi/TonePlayer.java": 212
   },
   "branches": {
-   "com/vanipy/tengok/AudioPanel.java": 17,
+   "com/vanipy/tengok/AudioPanel.java": 22,
    "com/vanipy/tengok/Convert.java": 13,
    "com/vanipy/tengok/ConvertPanel.java": 53,
    "com/vanipy/tengok/CrashLog.java": 38,
@@ -89,7 +89,7 @@
    "com/vanipy/tengok/midi/TonePlayer.java": 8
   },
   "functions": {
-   "com/vanipy/tengok/AudioPanel.java": 13,
+   "com/vanipy/tengok/AudioPanel.java": 21,
    "com/vanipy/tengok/Convert.java": 4,
    "com/vanipy/tengok/ConvertPanel.java": 25,
    "com/vanipy/tengok/CrashLog.java": 9,
@@ -131,7 +131,7 @@
    "com/vanipy/tengok/midi/TonePlayer.java": 15
   },
   "lines": {
-   "com/vanipy/tengok/AudioPanel.java": 75,
+   "com/vanipy/tengok/AudioPanel.java": 86,
    "com/vanipy/tengok/Convert.java": 28,
    "com/vanipy/tengok/ConvertPanel.java": 133,
    "com/vanipy/tengok/CrashLog.java": 68,
