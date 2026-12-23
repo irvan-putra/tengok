@@ -169,4 +169,139 @@ public class ZipIndexTest {
         p32(b, c + 20, packed - 2);
         try { ZipIndex.open(b, 0); fail("the stream stops early"); } catch (IOException expected) { }
     }
+
+    @Test public void theIndexIsNotInstantiableByAccident() throws Exception {
+        java.lang.reflect.Constructor<ZipIndex> c = ZipIndex.class.getDeclaredConstructor();
+        c.setAccessible(true);
+        assertNotNull(c.newInstance());
+    }
+
+    @Test public void aSplitArchiveWithTwoDiskNumbersIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        p16(b, b.length - 22 + 8, 2);
+        try { ZipIndex.parse(b); fail("two disks, one archive"); } catch (IOException expected) { }
+    }
+
+    @Test public void anEntryWithNoNameIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b);
+        p16(b, c + 28, 0);
+        try { ZipIndex.parse(b); fail("an entry needs a name"); } catch (IOException expected) { }
+    }
+
+    @Test public void aSplitEntryIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b);
+        p16(b, c + 34, 1);
+        try { ZipIndex.parse(b); fail("entries may not be split"); } catch (IOException expected) { }
+    }
+
+    @Test public void aStoredEntryWhoseSizesDisagreeIsRefused() throws Exception {
+        byte[] b = stored("plain.txt", "stored bytes");
+        int c = central(b);
+        p32(b, c + 20, 3);
+        try { ZipIndex.open(b, 0); fail("stored sizes must agree"); } catch (IOException expected) { }
+    }
+
+    @Test public void compressedDataThatStopsBeforeItFinishesIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b);
+        p32(b, c + 20, 2);
+        try { ZipIndex.open(b, 0); fail("two bytes are not the whole stream"); } catch (IOException expected) { }
+    }
+
+    @Test public void aDirectorySizeThatDoesNotMatchItsEntriesIsRefused() throws Exception {
+        byte[] b = zip("a.txt");
+        int c = central(b);
+        p16(b, c + 28, 1);
+        try { ZipIndex.parse(b); fail("the directory does not add up"); } catch (IOException expected) { }
+    }
+
+    @Test public void zip64AndBrokenSignaturesAreRefusedEveryWay() throws Exception {
+        byte[] a = zip("a.txt");
+        p16(a, a.length - 22 + 8, 0xffff);
+        p16(a, a.length - 22 + 10, 0xffff);
+        try { ZipIndex.parse(a); fail("zip64 entry count"); } catch (IOException expected) { }
+        byte[] b = zip("a.txt");
+        p32(b, b.length - 22 + 12, 0xffffffffL);
+        try { ZipIndex.parse(b); fail("zip64 directory size"); } catch (IOException expected) { }
+        byte[] c = zip("a.txt");
+        p32(c, c.length - 22 + 16, 0xffffffffL);
+        try { ZipIndex.parse(c); fail("zip64 directory offset"); } catch (IOException expected) { }
+        byte[] d = zip("a.txt");
+        p32(d, central(d), 0x11111111L);
+        try { ZipIndex.parse(d); fail("a central header that is not one"); } catch (IOException expected) { }
+        byte[] e = zip("a.txt");
+        p32(e, localOf(e, central(e)), 0x11111111L);
+        try { ZipIndex.open(e, 0); fail("a local header that is not one"); } catch (IOException expected) { }
+        byte[] f = zip("a.txt");
+        p32(f, central(f) + 24, 0xffffffffL);
+        try { ZipIndex.open(f, 0); fail("zip64 size"); } catch (IOException expected) { }
+        byte[] g = zip("a.txt");
+        p32(g, central(g) + 20, 0xffffffffL);
+        try { ZipIndex.open(g, 0); fail("zip64 packed size"); } catch (IOException expected) { }
+        byte[] h = zip("a.txt");
+        p32(h, central(h) + 42, 0xffffffffL);
+        try { ZipIndex.open(h, 0); fail("zip64 local offset"); } catch (IOException expected) { }
+    }
+
+    @Test public void theDirectoryScanAndTheEntryFieldsAreCheckedOperandByOperand() throws Exception {
+        byte[] a = zip("a.txt");
+        p16(a, a.length - 22 + 20, 40);
+        try { ZipIndex.parse(a); fail("a comment length that does not fit"); } catch (IOException expected) { }
+        byte[] b = zip("a.txt");
+        p16(b, b.length - 22 + 4, 1);
+        try { ZipIndex.parse(b); fail("a disk number that is not zero"); } catch (IOException expected) { }
+        byte[] c = zip("a.txt");
+        p16(c, central(c) + 30, 500);
+        try { ZipIndex.parse(c); fail("an extra field that runs past the directory"); } catch (IOException expected) { }
+        byte[] d = zip("a.txt");
+        p32(d, central(d) + 42, 60);
+        try { ZipIndex.open(d, 0); fail("a local header that cannot fit"); } catch (IOException expected) { }
+        byte[] e = zip("a.txt");
+        p16(e, central(e) + 8, 2048);
+        assertEquals("a UTF-8 name reads the same", "a.txt", ZipIndex.parse(e).get(0).name);
+        byte[] f = zip("a.txt");
+        p16(f, localOf(f, central(f)) + 6, 1);
+        try { ZipIndex.open(f, 0); fail("the local header says encrypted"); } catch (IOException expected) { }
+        byte[] g = zip("a.txt");
+        p32(g, central(g) + 20, 25);
+        try { ZipIndex.open(g, 0); fail("more packed bytes than the stream used"); } catch (IOException expected) { }
+        byte[] h = zip("a.txt");
+        int hc = central(h);
+        int size = (int) ((h[hc + 24] & 255L) | ((h[hc + 25] & 255L) << 8)
+                | ((h[hc + 26] & 255L) << 16) | ((h[hc + 27] & 255L) << 24));
+        p32(h, hc + 24, size + 1);
+        try { ZipIndex.open(h, 0); fail("the entry is one byte short of its size"); } catch (IOException expected) { }
+    }
+
+    @Test public void theLastFewDirectoryFieldsAreCheckedToo() throws Exception {
+        byte[] a = zip("a.txt");
+        p16(a, a.length - 22 + 6, 1);
+        try { ZipIndex.parse(a); fail("a directory start disk that is not zero"); } catch (IOException expected) { }
+        byte[] b = zip("a.txt");
+        p16(b, b.length - 22 + 8, 2);
+        p16(b, b.length - 22 + 10, 2);
+        try { ZipIndex.parse(b); fail("two entries claimed, one present"); } catch (IOException expected) { }
+        byte[] c = zip("a.txt");
+        p16(c, central(c) + 8, 0);
+        assertEquals("a name with no UTF-8 flag still reads", "a.txt", ZipIndex.parse(c).get(0).name);
+    }
+
+    @Test public void aDeflatedStreamCutInHalfIsRefused() throws Exception {
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 400; i++) body.append("line ").append(i).append('\n');
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            z.putNextEntry(new ZipEntry("long.txt"));
+            z.write(body.toString().getBytes("UTF-8"));
+            z.closeEntry();
+        }
+        byte[] b = out.toByteArray();
+        int c = central(b);
+        int packed = (int) ((b[c + 20] & 255L) | ((b[c + 21] & 255L) << 8)
+                | ((b[c + 22] & 255L) << 16) | ((b[c + 23] & 255L) << 24));
+        p32(b, c + 20, Math.max(1, packed / 2));
+        try { ZipIndex.open(b, 0); fail("half a stream is not a stream"); } catch (IOException expected) { }
+    }
 }
