@@ -746,6 +746,31 @@ public class ViewerActivityTest {
         assertTrue("the listing landed on a closed screen without a crash", c.get().isDestroyed());
     }
 
+    @Test public void anOfficePreviewOpensItsZipAndItsRawBytes() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("a.docx", docx()), null, false, false);
+        settle();
+        assertTrue("the ZIP is offered", click(screen(c.get()), "Show ZIP contents"));
+        settle();
+        assertNotNull("the archive listing is up",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+        assertTrue("the bytes are offered", click(screen(c.get()), "Show raw bytes"));
+        settle();
+        assertNull("the listing is replaced by the bytes",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
+    @Test public void aConvertDestinationResultReachesTheConvertCard() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("n.txt", "hello there".getBytes(StandardCharsets.UTF_8)), null, false, false);
+        settle();
+        assertNotNull("the convert card is up", find(screen(c.get()), TextView.class, "Convert"));
+        c.get().onActivityResult(ConvertPanel.REQ_CREATE, Activity.RESULT_CANCELED, null);
+        settle();
+        assertNotNull("the card survives a cancelled destination",
+                find(screen(c.get()), TextView.class, "Convert"));
+    }
+
     private static String describe(View root) {
         List<View> all = new ArrayList<>();
         collect(root, all);
