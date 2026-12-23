@@ -1,0 +1,230 @@
+package com.vanipy.tengok.midi;
+
+import static org.junit.Assert.*;
+
+import android.content.Context;
+import android.net.Uri;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import com.vanipy.tengok.Source;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowMediaPlayer;
+import org.robolectric.shadows.util.DataSource;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+/** The MIDI screen: its summary, its tracks, the piano roll, the transport and game mode. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class MidiPanelTest {
+
+    private final Context ctx = RuntimeEnvironment.getApplication();
+
+    private static void collect(View v, List<View> out) {
+        out.add(v);
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out);
+        }
+    }
+
+    private static <T extends View> T find(View root, Class<T> type, String text) {
+        List<View> all = new ArrayList<>();
+        collect(root, all);
+        for (View v : all) if (type.isInstance(v)) {
+            CharSequence t = (v instanceof TextView) ? ((TextView) v).getText() : null;
+            if (text == null || (t != null && t.toString().contains(text))) return type.cast(v);
+        }
+        return null;
+    }
+
+    private static void settle(long ms) {
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
+    private static Source playable(Uri uri) {
+        Source s = new Source() {
+            @Override public InputStream open() {
+                return new ByteArrayInputStream(new byte[4]);
+            }
+            @Override public Uri uri() {
+                return uri;
+            }
+        };
+        s.name = "song.mid";
+        return s;
+    }
+
+    private static MidiFile.Note note(int track, int pitch, double start, double end) {
+        MidiFile.Note n = new MidiFile.Note();
+        n.track = track;
+        n.pitch = pitch;
+        n.velocity = 90;
+        n.channel = track;
+        n.startSec = start;
+        n.endSec = end;
+        return n;
+    }
+
+    private static MidiFile.Track track(int index, String name, int notes, int minPitch, int maxPitch) {
+        MidiFile.Track t = new MidiFile.Track();
+        t.index = index;
+        t.name = name;
+        t.noteCount = notes;
+        t.minPitch = minPitch;
+        t.maxPitch = maxPitch;
+        return t;
+    }
+
+    private static MidiFile song(int trackCount, boolean smpte) {
+        MidiFile m = new MidiFile();
+        m.format = 1;
+        m.smpte = smpte;
+        m.ticksPerQuarter = 480;
+        m.timeSigNum = 3;
+        m.timeSigDen = 4;
+        m.keySig = "G major";
+        m.durationSeconds = 95;
+        m.tempos.add(new MidiFile.TempoChange(0, 500_000));
+        m.tempos.add(new MidiFile.TempoChange(480, 600_000));
+        m.tempos.add(new MidiFile.TempoChange(960, 600_000));
+        for (int i = 0; i < trackCount; i++) {
+            MidiFile.Track t = track(i, i == 0 ? "Melody" : "", 2, 60 + i * 5, 72 + i * 5);
+            t.programs.add(i == 0 ? 0 : 40);
+            t.channels[i] = true;
+            m.tracks.add(t);
+            m.notes.add(note(i, 60 + i * 5, 0, 1));
+            m.notes.add(note(i, 72 + i * 5, 1, 2));
+        }
+        return m;
+    }
+
+    @Test public void theSummarySaysTheFormatTheTracksAndTheNotes() {
+        MidiFile m = song(2, false);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/1")), m);
+        View view = panel.view();
+        assertNotNull(find(view, TextView.class, "MIDI format 1 · 2 tracks · 1:35"));
+        assertNotNull(find(view, TextView.class, "480 ticks per quarter note"));
+        assertNotNull(find(view, TextView.class, "120 bpm then 100 bpm"));
+        assertNotNull(find(view, TextView.class, "3/4"));
+        assertNotNull(find(view, TextView.class, "G major"));
+        assertNotNull(find(view, TextView.class, "4 notes"));
+        assertNotNull(find(view, TextView.class, "Track 1 · Melody"));
+        assertNotNull(find(view, TextView.class, "2 notes · C4 to C5"));
+        panel.release();
+    }
+
+    @Test public void aSongWithManyTemposShowsThreeThenAnEllipsis() {
+        MidiFile m = song(1, false);
+        m.tempos.clear();
+        m.tempos.add(new MidiFile.TempoChange(0, 500_000));
+        m.tempos.add(new MidiFile.TempoChange(1, 400_000));
+        m.tempos.add(new MidiFile.TempoChange(2, 300_000));
+        m.tempos.add(new MidiFile.TempoChange(3, 200_000));
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/2")), m);
+        assertNotNull(find(panel.view(), TextView.class, "…"));
+        panel.release();
+    }
+
+    @Test public void aSmpteSongSaysSoAndHasNoGameButton() {
+        MidiFile m = song(1, true);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/3")), m);
+        assertNotNull(find(panel.view(), TextView.class, "SMPTE timing"));
+        assertNull("game mode needs a musical clock", find(panel.view(), Button.class, "Game"));
+        panel.release();
+    }
+
+    @Test public void aSongWithNoNotesHasNoPianoRoll() {
+        MidiFile m = song(0, false);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/4")), m);
+        assertNull(find(panel.view(), PianoRollView.class, null));
+        assertNull(find(panel.view(), Button.class, "Game"));
+        assertNotNull(find(panel.view(), TextView.class, "0:00 / 1:35"));
+        panel.release();
+    }
+
+    @Test public void theTransportPlaysPausesAndSeeks() {
+        Uri uri = Uri.parse("content://media/audio/5");
+        ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource(ctx, uri),
+                new ShadowMediaPlayer.MediaInfo(95_000, 0));
+        MidiPanel panel = new MidiPanel(ctx, playable(uri), song(1, false));
+        settle(50);
+        Button play = find(panel.view(), Button.class, "Play");
+        assertNotNull(play);
+        assertTrue("the player is ready", play.isEnabled());
+
+        play.performClick();
+        assertEquals("Pause", play.getText().toString());
+        settle(600);
+        play.performClick();
+        assertEquals("Play", play.getText().toString());
+
+        SeekBar seek = find(panel.view(), SeekBar.class, null);
+        assertNotNull(seek);
+        assertEquals(95_000, seek.getMax());
+        org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener()
+                .onProgressChanged(seek, 30_000, true);
+        assertNotNull(find(panel.view(), TextView.class, "0:30 / 1:35"));
+        panel.release();
+    }
+
+    @Test public void aSourceWithNothingToPlaySaysThePhoneCannotPlayMidi() {
+        Source nothing = new Source() {
+            @Override public InputStream open() {
+                return new ByteArrayInputStream(new byte[4]);
+            }
+        };
+        nothing.name = "song.mid";
+        MidiPanel panel = new MidiPanel(ctx, nothing, song(1, false));
+        settle(50);
+        Button play = find(panel.view(), Button.class, "Play");
+        assertNotNull(play);
+        assertFalse("nothing can be prepared", play.isEnabled());
+        assertNotNull(org.robolectric.shadows.ShadowToast.getTextOfLatestToast());
+        panel.release();
+    }
+
+    @Test public void aSongWithOnePlayablePartGoesStraightIntoGameMode() {
+        MidiFile m = song(1, false);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/6")), m);
+        Button game = find(panel.view(), Button.class, "Game");
+        assertNotNull(game);
+        game.performClick();
+        settle(50);
+        assertNull("the viewer cards are replaced", find(panel.view(), Button.class, "Game"));
+        panel.release();
+    }
+
+    @Test public void aSongWithTwoPartsAsksWhichOneYouWant() {
+        MidiFile m = song(2, false);
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/7")), m);
+        Button game = find(panel.view(), Button.class, "Game");
+        assertNotNull(game);
+        game.performClick();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("it asks which part", dialog);
+        assertEquals("Which part do you want to play?",
+                org.robolectric.Shadows.shadowOf(dialog).getTitle().toString());
+        dialog.dismiss();
+        panel.release();
+    }
+
+    @Test public void timesAreWrittenAsMinutesAndSeconds() {
+        assertEquals("0:00", MidiPanel.fmtTime(0));
+        assertEquals("1:35", MidiPanel.fmtTime(95));
+        assertEquals("10:05", MidiPanel.fmtTime(605));
+    }
+}
