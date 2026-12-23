@@ -243,4 +243,35 @@ public class GameControllerTest {
         assertEquals("and the control is back to play", "play", play.getText().toString());
         c.release();
     }
+
+    @Test public void aLongGapOffersAJumpAndTheTapTakesIt() {
+        java.io.File backing = new java.io.File(ctx.getCacheDir(), "tengok-game-backing.mid");
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(backing.getAbsolutePath()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(30_000, 0));
+        // a ten second rest between the two notes: more than the gap hint needs
+        GameController c = game(song(0, 2, 10.0), 0, null);
+        c.start();
+        settle(60);
+        find(c.view(), Button.class, "play").performClick();
+        // the first note has to be judged (and missed) before the gap to the
+        // second one is the next thing the lane is waiting on
+        settle(900);
+        GameView lane = find(c.view(), GameView.class, null);
+        assertNotNull("the lane is there", lane);
+        lane.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+        lane.layout(0, 0, 1080, 1920);
+        long t = android.os.SystemClock.uptimeMillis();
+        MotionEvent tap = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 100f, 100f, 0);
+        lane.dispatchTouchEvent(tap);
+        tap.recycle();
+        settle(80);
+        boolean skipped = false;
+        for (org.robolectric.shadows.ShadowLog.LogItem item : org.robolectric.shadows.ShadowLog.getLogs()) {
+            if (item.msg != null && item.msg.startsWith("TENGOK-GAME-SKIP")) skipped = true;
+        }
+        assertTrue("the tap jumped the clock to just before the next note", skipped);
+        c.release();
+    }
 }
