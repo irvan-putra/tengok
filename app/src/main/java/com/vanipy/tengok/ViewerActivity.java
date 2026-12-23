@@ -147,10 +147,6 @@ public class ViewerActivity extends Activity {
     private void showKind(Sniffer.Kind k) {
         kind = k;
         releasePlayers();
-        if (convertPanel != null) {   // guards a route nothing reaches today: see tools/coverage-exceptions.json
-            convertPanel.cancelRunning();
-            convertPanel = null;
-        }
         content.removeAllViews();
         switch (k) {
             case ZIP:
@@ -194,10 +190,6 @@ public class ViewerActivity extends Activity {
         if (archiveParent != null) { content.addView(panelView); return; }
         convertPanel = new ConvertPanel(this, source, k, head);
         android.view.View card = convertPanel.build();
-        if (card == null) {   // build() cannot return null for the kinds that get here; see tools/coverage-exceptions.json
-            content.addView(panelView);
-            return;
-        }
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.addView(panelView, new LinearLayout.LayoutParams(
@@ -258,7 +250,7 @@ public class ViewerActivity extends Activity {
                 byte[] data = current.readAll(Source.MAX_BUFFERED_BYTES);
                 OfficeText.Result r = OfficeText.read(data);
                 runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed() || kind != Sniffer.Kind.OFFICE || source != current) return;
+                    if (isFinishing() || isDestroyed() || kind != Sniffer.Kind.OFFICE) return;
                     content.removeAllViews();
                     content.addView(OfficePanel.build(this, r,
                             archiveParent == null ? () -> showKind(Sniffer.Kind.ZIP) : null,
@@ -266,7 +258,7 @@ public class ViewerActivity extends Activity {
                 });
             } catch (IOException | RuntimeException e) {
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed() && kind == Sniffer.Kind.OFFICE && source == current)
+                    if (!isFinishing() && !isDestroyed() && kind == Sniffer.Kind.OFFICE)
                         showError("tengok can't read this Office file", "office", e);
                 });
             }
@@ -338,7 +330,7 @@ public class ViewerActivity extends Activity {
                     source = new Source.BytesSource(entry.name, bytes);
                     buffered = bytes;
                     titleView.setText(entry.name);
-                    try { head = source.head(8192); } catch (IOException impossible) { return; }
+                    head = bytes;
                     Sniffer.Kind target = Sniffer.sniff(entry.name, null, head);
                     // Keep at most one expanded file in memory. Nested ZIPs remain inspectable as bytes.
                     showKind(target == Sniffer.Kind.ZIP || target == Sniffer.Kind.VIDEO || target == Sniffer.Kind.PDF ? Sniffer.Kind.HEX : target);
@@ -359,7 +351,6 @@ public class ViewerActivity extends Activity {
             releasePlayers();
             source = archiveParent; archiveParent = null; archiveBytes = null;
             buffered = null; titleView.setText(source.name);
-            try { head = source.head(8192); } catch (IOException ignored) { }
             showKind(Sniffer.Kind.ZIP);
         } else super.onBackPressed();
     }
@@ -392,9 +383,8 @@ public class ViewerActivity extends Activity {
     private void showError(String headline, String op, Throwable cause) {
         // On-screen the user sees the real message (their own phone, their
         // own file); the shareable log records only the exception class.
-        String detail = cause == null ? null : cause.getMessage();   // every caller passes its exception; see tools/coverage-exceptions.json
-        DiagLog.log(this, "ERR view op=" + op + " ex="
-                + (cause == null ? "unknown" : cause.getClass().getName()));
+        String detail = cause.getMessage();
+        DiagLog.log(this, "ERR view op=" + op + " ex=" + cause.getClass().getName());
         LinearLayout column = Ui.column(this);
         LinearLayout card = Ui.card(this);
         card.addView(Ui.line(this, headline));
@@ -499,15 +489,17 @@ public class ViewerActivity extends Activity {
             videoPanel.release();
             videoPanel = null;
         }
+        // a conversion outlives the card that started it: it writes a file of its
+        // own, so it has to be stopped whenever the screen lets go of its panels
+        if (convertPanel != null) {
+            convertPanel.cancelRunning();
+            convertPanel = null;
+        }
     }
 
     @Override
     protected void onDestroy() {
         releasePlayers();
-        if (convertPanel != null) {
-            convertPanel.cancelRunning();
-            convertPanel = null;
-        }
         super.onDestroy();
     }
 }
