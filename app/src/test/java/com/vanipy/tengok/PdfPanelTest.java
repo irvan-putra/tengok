@@ -21,7 +21,8 @@ import java.io.IOException;
 
 /** The PDF screen: a source it cannot seek, a real file, the page buttons and the zoom steps. */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 34, shadows = {PdfPanelTest.FakeRenderer.class, PdfPanelTest.FakePage.class})
+@Config(sdk = 34, shadows = {PdfPanelTest.FakeRenderer.class, PdfPanelTest.FakePage.class,
+        PdfPanelTest.StubbornDescriptor.class})
 public class PdfPanelTest {
 
     /** The phone's PDF engine, stood in for so the screen's own logic can run. */
@@ -253,6 +254,31 @@ public class PdfPanelTest {
         assertNotNull("a page was drawn", image.getDrawable());
         assertNotNull(find(root, TextView.class, "Page view only"));
         panel.release();
+    }
+
+    /** A descriptor that will not close, which a real one always does here. */
+    @org.robolectric.annotation.Implements(android.os.ParcelFileDescriptor.class)
+    public static class StubbornDescriptor {
+        static boolean refuseClose;
+
+        @org.robolectric.annotation.Implementation
+        protected void close() throws IOException {
+            if (refuseClose) throw new IOException("the descriptor is already gone");
+        }
+    }
+
+    @Test public void aDescriptorThatWillNotCloseIsSwallowedOnRelease() throws Exception {
+        FakeRenderer.pages = 1;
+        StubbornDescriptor.refuseClose = true;
+        try {
+            PdfPanel panel = new PdfPanel();
+            panel.build(ctx, onDisk());
+            settle();
+            panel.release();
+            assertNotNull(panel);
+        } finally {
+            StubbornDescriptor.refuseClose = false;
+        }
     }
 
     @Test public void aProtectedPdfIsRefusedByItsOwnName() throws Exception {

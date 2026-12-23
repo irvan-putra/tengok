@@ -167,7 +167,8 @@ public final class PdfPanel {
                     if (old != null && old != result) old.recycle();
                     status.setText("Page view only. No text selection, search, forms or annotations.");
                 } else {
-                    status.setText(err == null ? "tengok couldn't draw this page" : err);
+                    // result is only null when the render above failed, so err is always set here
+                    status.setText(err);
                 }
             });
         });
