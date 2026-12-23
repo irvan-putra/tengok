@@ -323,6 +323,124 @@ public class ViewerActivityTest {
         assertNotNull(find(screen(c.get()), TextView.class, "a.mid"));
     }
 
+    private static byte[] mp3() {
+        // an ID3 tag is all the sniffer needs to call it audio
+        byte[] tag = new byte[128];
+        tag[0] = 'I';
+        tag[1] = 'D';
+        tag[2] = '3';
+        return tag;
+    }
+
+    private static byte[] mp4(String brand) {
+        byte[] out = new byte[64];
+        out[0] = 0;
+        out[1] = 0;
+        out[2] = 0;
+        out[3] = 0x18;
+        out[4] = 'f';
+        out[5] = 't';
+        out[6] = 'y';
+        out[7] = 'p';
+        byte[] b = brand.getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(b, 0, out, 8, b.length);
+        return out;
+    }
+
+    private static byte[] docx() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(bytes)) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("word/document.xml"));
+            zip.write(("<w:document><w:body><w:p><w:r><w:t>hello from a docx</w:t>"
+                    + "</w:r></w:p></w:body></w:document>").getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        return bytes.toByteArray();
+    }
+
+    @Test public void audioLandsOnItsPlayerAndIsReleasedOnTheWayOut() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("a.mp3", mp3()), null, false, false);
+        settle();
+        assertNotNull("the player is on screen", find(screen(c.get()), android.widget.Button.class, "Play"));
+        c.pause().stop().destroy();
+        assertNotNull(c.get());
+    }
+
+    @Test public void videoLandsOnItsPlayerAndIsReleasedOnTheWayOut() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("a.mp4", mp4("isom")), null, false, false);
+        settle();
+        assertNotNull("the player is on screen", find(screen(c.get()), android.widget.Button.class, "Play"));
+        c.pause().stop().destroy();
+        assertNotNull(c.get());
+    }
+
+    @Test public void anOfficeFileLandsOnItsPreviewAndIsReleasedOnTheWayOut() throws Exception {
+        ActivityController<ViewerActivity> c =
+                open(file("a.docx", docx()), null, false, false);
+        settle();
+        assertNotNull("the preview says what it is",
+                find(screen(c.get()), TextView.class, "Text preview, not the real layout"));
+        c.pause().stop().destroy();
+        assertNotNull(c.get());
+    }
+
+    @Test public void aZipCanBeLookedAtAsRawBytes() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("folder/"));
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("note.txt"));
+            zip.write("inside".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        ActivityController<ViewerActivity> c =
+                open(file("b.zip", bytes.toByteArray()), null, false, false);
+        settle();
+        assertNotNull("the listing is there",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+        assertNotNull("a folder entry says so", find(screen(c.get()), TextView.class, "Folder"));
+        assertTrue("raw bytes are one tap away", click(screen(c.get()), "Show raw bytes"));
+        settle();
+        assertNull("the listing is replaced by the raw view",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
+    @Test public void aPdfAndAMidiAreReleasedOnTheWayOut() throws Exception {
+        FakeRenderer.pages = 1;
+        ActivityController<ViewerActivity> pdf = open(
+                file("b.pdf", "%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.US_ASCII)),
+                null, false, false);
+        settle();
+        assertNotNull(find(screen(pdf.get()), TextView.class, "Page 1 of 1"));
+        pdf.pause().stop().destroy();
+
+        com.vanipy.tengok.midi.MidiFile midi = new com.vanipy.tengok.midi.MidiFile();
+        com.vanipy.tengok.midi.MidiFile.Note note = new com.vanipy.tengok.midi.MidiFile.Note();
+        note.pitch = 60;
+        note.channel = 0;
+        note.velocity = 100;
+        note.startSec = 0;
+        note.endSec = 1;
+        midi.notes.add(note);
+        midi.durationSeconds = 1;
+        byte[] data = com.vanipy.tengok.midi.MidiWriter.write(midi, new java.util.HashSet<>(), 1.0);
+        ActivityController<ViewerActivity> midiC = open(file("b.mid", data), null, false, false);
+        settle();
+        assertNotNull(find(screen(midiC.get()), TextView.class, "b.mid"));
+        midiC.pause().stop().destroy();
+    }
+
+    @Test public void aMidiFileThatCannotBeReadSaysSo() throws Exception {
+        ActivityController<ViewerActivity> c = open(
+                file("broken.mid", new byte[] {'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0, 0}),
+                null, false, false);
+        settle();
+        assertNotNull("it does not crash out of the viewer",
+                find(screen(c.get()), TextView.class, "broken.mid"));
+    }
+
     @Test public void leavingTheViewerReleasesEverything() throws Exception {
         ActivityController<ViewerActivity> c = open(
                 file("a.txt", "hello".getBytes(StandardCharsets.UTF_8)), null, false, false);
