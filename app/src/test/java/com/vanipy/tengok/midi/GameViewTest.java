@@ -1050,4 +1050,22 @@ public class GameViewTest {
         idle(200);
         assertTrue("a drag held this long is a look around, not a tap", struck.isEmpty());
     }
+
+    @Test public void aFrozenCameraSnapsWhenItIsThereAndGlidesBackWhenItIsNot() {
+        MidiFile m = wideSong();
+        GameView v = board(m, 0);
+        v.setNow(0);
+        draw(v);
+        float[] frozen = v.frozenCamera();
+        assertFalse("a plan far from the frozen camera sends it back to the glide",
+                v.settleDivergedCamera(frozen[0] + 700f, frozen[1], 1000L));
+        assertTrue("the plan sitting on the frozen camera just snaps",
+                v.settleDivergedCamera(frozen[0], frozen[1], 2000L));
+        assertFalse("a pixel and a half of drift is not close enough",
+                v.settleDivergedCamera(frozen[0] + 1.5f, frozen[1], 3000L));
+        assertTrue("within a pixel and half a pixel of width snaps",
+                v.settleDivergedCamera(frozen[0] + 0.4f, frozen[1] + 0.2f, 4000L));
+        assertFalse("the white width has to agree as well",
+                v.settleDivergedCamera(frozen[0] + 0.2f, frozen[1] + 1f, 5000L));
+    }
 }

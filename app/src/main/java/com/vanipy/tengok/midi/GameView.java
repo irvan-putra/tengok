@@ -41,6 +41,36 @@ public final class GameView extends View {
             0xFFD84848, 0xFF3FA8A0, 0xFFC45BA8, 0xFF8A8F3D,
             0xFF6E7FD8, 0xFF4D9E4D, 0xFFB87333, 0xFF7A5CD0,
             0xFFD05858, 0xFF2F9E8E, 0xFFB84FA0, 0xFF999933};
+    /** The camera the board is frozen on, as {x, white width}: for tests. */
+    float[] frozenCamera() {
+        return new float[]{viewportX, planWhiteW};
+    }
+
+    /**
+     * Brings a frozen camera back onto the plan: snaps when it is already
+     * there, glides back when it is not. Split out from updateCamera so both
+     * sides can be driven from a test, which is the only way either side gets
+     * proved - in a real run the camera lands on one side or the other by
+     * timing. Returns true when it snapped.
+     */
+    boolean settleDivergedCamera(float pvx, float pw, long nowWall) {
+        float dvx = Math.abs(pvx - viewportX);
+        float dw = Math.abs(pw - planWhiteW);
+        if (dvx < 1f && dw < 0.5f) {
+            viewportX = pvx;
+            planWhiteW = pw;
+            camDiverged = false;
+            return true;
+        }
+        camResync = true;
+        rsFromVx = viewportX;
+        rsFromW = planWhiteW;
+        rsStartWallMs = nowWall;
+        rsDurMs = Math.max(CameraPlan.GLIDE_MIN_MS, 1.5 * dvx
+                / (getWidth() * CameraPlan.GLIDE_PEAK_SCREENS_PER_SEC) * 1000.0);
+        return false;
+    }
+
     /** A manual drag holds the board still for this long before the plan resumes. */
     private static final long MANUAL_HOLD_MS = 2500;
     /** A press held this long without turning into a pan strikes in place, so
@@ -268,20 +298,7 @@ public final class GameView extends View {
             return;
         }
         if (camDiverged) {
-            float dvx = Math.abs(pvx - viewportX);
-            float dw = Math.abs(pw - planWhiteW);
-            if (dvx < 1f && dw < 0.5f) {
-                viewportX = pvx;
-                planWhiteW = pw;
-                camDiverged = false;
-                return;
-            }
-            camResync = true;
-            rsFromVx = viewportX;
-            rsFromW = planWhiteW;
-            rsStartWallMs = wallMs();
-            rsDurMs = Math.max(CameraPlan.GLIDE_MIN_MS, 1.5 * dvx
-                    / (getWidth() * CameraPlan.GLIDE_PEAK_SCREENS_PER_SEC) * 1000.0);
+            settleDivergedCamera(pvx, pw, wallMs());
             return;
         }
         viewportX = pvx;
