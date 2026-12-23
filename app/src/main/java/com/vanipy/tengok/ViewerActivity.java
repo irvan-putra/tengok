@@ -235,13 +235,10 @@ public class ViewerActivity extends Activity {
     }
 
     private void showPdf() {
-        if (source.uri() == null && source.localFile() == null) {
-            // A PDF inside a ZIP is only in memory and PdfRenderer needs a seekable file;
-            // tengok does not write temporary copies, so it shows the bytes instead.
-            showError("tengok can't draw a PDF from inside a ZIP", "pdf", new IOException(
-                    "The phone's PDF engine needs a real file and tengok does not write temporary copies. Open the PDF directly, or view its bytes."));
-            return;
-        }
+        // A PDF inside a ZIP never reaches here: openZipEntry maps a PDF entry
+        // to the byte view, because PdfRenderer needs a seekable file and
+        // tengok does not write temporary copies. The check that used to sit
+        // here could not be reached, so it is gone rather than tested.
         pdfPanel = new PdfPanel();
         try {
             content.addView(pdfPanel.build(this, source));

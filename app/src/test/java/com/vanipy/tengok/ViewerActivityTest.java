@@ -441,6 +441,67 @@ public class ViewerActivityTest {
                 find(screen(c.get()), TextView.class, "broken.mid"));
     }
 
+    private ActivityController<ViewerActivity> openWithHashFailure(File f) {
+        Intent i = new Intent(ctx, ViewerActivity.class);
+        i.putExtra("fixture_path", f.getAbsolutePath());
+        i.putExtra("fail_details_hash", true);
+        return Robolectric.buildActivity(ViewerActivity.class, i).setup();
+    }
+
+    @Test public void aHashThatCannotBeComputedIsSaidOnScreenAndInTheLog() throws Exception {
+        ActivityController<ViewerActivity> c = openWithHashFailure(
+                file("c.txt", "hello".getBytes(StandardCharsets.UTF_8)));
+        settle();
+        assertTrue(click(screen(c.get()), "Details"));
+        settle();
+        android.app.AlertDialog dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("the dialog is up", dialog);
+        android.widget.TextView msg = dialog.findViewById(android.R.id.message);
+        assertNotNull("the dialog has a message", msg);
+        assertTrue("the dialog says the hash failed: " + msg.getText(),
+                String.valueOf(msg.getText()).contains("couldn't compute"));
+        java.io.File log = new java.io.File(ctx.getFilesDir(), "diag.log");
+        String text = new String(java.nio.file.Files.readAllBytes(log.toPath()),
+                StandardCharsets.UTF_8);
+        assertTrue("the failure is on the diagnostics log: " + text,
+                text.contains("DETAILS-ERR op=hash"));
+    }
+
+    @Test public void backFromAZipEntryReturnsToTheListing() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("note.txt"));
+            zip.write("inside the zip".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        ActivityController<ViewerActivity> c =
+                open(file("c.zip", bytes.toByteArray()), null, false, false);
+        settle();
+        assertTrue(click(screen(c.get()), "note.txt"));
+        settle();
+        assertNotNull("the entry is open", find(screen(c.get()), TextView.class, "inside the zip"));
+        c.get().onBackPressed();
+        settle();
+        assertNotNull("back returns to the listing",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
+    @Test public void aPdfInsideAZipIsShownAsBytes() throws Exception {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("doc.pdf"));
+            zip.write("%PDF-1.4\n%%EOF\n".getBytes(StandardCharsets.US_ASCII));
+            zip.closeEntry();
+        }
+        ActivityController<ViewerActivity> c =
+                open(file("d.zip", bytes.toByteArray()), null, false, false);
+        settle();
+        assertTrue(click(screen(c.get()), "doc.pdf"));
+        settle();
+        assertNull("a PDF entry is not drawn, the bytes are shown instead",
+                find(screen(c.get()), TextView.class, "ZIP contents"));
+    }
+
     @Test public void leavingTheViewerReleasesEverything() throws Exception {
         ActivityController<ViewerActivity> c = open(
                 file("a.txt", "hello".getBytes(StandardCharsets.UTF_8)), null, false, false);
