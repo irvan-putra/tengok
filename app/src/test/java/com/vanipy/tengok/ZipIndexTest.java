@@ -304,6 +304,18 @@ public class ZipIndexTest {
         p32(b, c + 20, Math.max(1, packed / 2));
         try { ZipIndex.open(b, 0); fail("half a stream is not a stream"); } catch (IOException expected) { }
     }
+    @Test public void anEmptyDeflatedEntryOpensAsEmpty() throws Exception {
+        // An entry with no content still carries a deflate stream: a final block with nothing in
+        // it. Inflate then returns zero bytes while the stream is finished, which is the one path
+        // through the loop that writes nothing and is not a truncation.
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            z.putNextEntry(new ZipEntry("empty.txt"));
+            z.closeEntry();
+        }
+        byte[] data = ZipIndex.open(out.toByteArray(), 0);
+        assertEquals(0, data.length);
+    }
     @Test public void aStreamThatStopsBetweenBlocksIsRefused() throws Exception {
         // Cutting a real deflate stream short lands mid-symbol, and inflate reports that as invalid
         // data rather than as missing input. This fixture is the other shape: a stored block that
