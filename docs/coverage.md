@@ -16,7 +16,9 @@ slice is current: if you changed one test class, re-running just that class and 
 report gives the right numbers for that class, but the total is then nine old slices plus one new
 one. Say so when you quote it, and run the whole suite before quoting the total.
 
-The report task refuses to run at all when any exec file in that set is zero bytes. A killed test
+The report task refuses to run at all when it finds no exec data, or when any exec file in that set
+is zero bytes. JacocoReport's own behaviour in the first case is to skip itself and leave the
+previous report on disk, which reads as a green build with a stale number. A killed test
 run leaves one behind, and merging it silently produces a report that looks measured but carries no
 hits for the classes it was meant to cover.
 
