@@ -364,7 +364,7 @@ public class MidiPanel {
      * manual scroll that still shows the line is left alone.
      */
     private void followCursor() {
-        if (roll == null || rollScroll == null) return;
+        if (roll == null) return;
         float x = roll.cursorX();
         if (x < 0) return;
         int vw = rollScroll.getWidth();

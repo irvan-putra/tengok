@@ -67,23 +67,20 @@ public class MidiPanelTest {
         return s;
     }
 
-    /** A source whose bytes are in memory, so the player is handed a data source and no uri. */
+    /** One data source instance, so a test can register it and the panel gets the same one. */
+    private static final android.media.MediaDataSource MEMORY = new android.media.MediaDataSource() {
+        @Override public int readAt(long position, byte[] buffer, int offset, int size) { return -1; }
+        @Override public long getSize() { return 4; }
+        @Override public void close() { }
+    };
+
     private static Source inMemory() {
         Source s = new Source() {
             @Override public InputStream open() {
                 return new ByteArrayInputStream(new byte[4]);
             }
             @Override public android.media.MediaDataSource mediaDataSource() {
-                return new android.media.MediaDataSource() {
-                    @Override public int readAt(long position, byte[] buffer, int offset, int size) {
-                        return -1;
-                    }
-                    @Override public long getSize() {
-                        return 4;
-                    }
-                    @Override public void close() {
-                    }
-                };
+                return MEMORY;
             }
         };
         s.name = "song.mid";
@@ -527,10 +524,15 @@ public class MidiPanelTest {
     /** A player that answers back, so the transport's branches can be driven. */
     private static final class TestPlayer extends android.media.MediaPlayer {
         boolean playing;
-        boolean throwOnStart, throwOnIsPlaying, throwOnRelease;
+        boolean throwOnStart, throwOnIsPlaying, throwOnRelease, throwOnSeek;
+        int position = 1200;
 
         @Override public int getDuration() { return 5000; }
-        @Override public int getCurrentPosition() { return 1200; }
+        @Override public int getCurrentPosition() { return position; }
+        @Override public void seekTo(int ms) {
+            if (throwOnSeek) throw new IllegalStateException("gone");
+            position = ms;
+        }
         @Override public boolean isPlaying() {
             if (throwOnIsPlaying) throw new IllegalStateException("gone");
             return playing;
@@ -799,6 +801,158 @@ public class MidiPanelTest {
             settle(50);
         }
         assertNotNull(panel.view());
+        panel.release();
+    }
+
+    @Test public void aTickerBeforeTheSongIsReadyDoesNothing() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/40")),
+                song(1, false), player);
+        panel.view();                      // the player exists, nothing has prepared it yet
+        panel.ticker.run();
+        assertFalse("nothing moves before the song is ready", player.playing);
+        panel.release();
+    }
+
+    @Test public void theLowestPartIsNotChosenAsYourPart() {
+        MidiFile m = song(2, false);
+        MidiFile.Track bass = track(2, "Bass", 2, 40, 41);
+        bass.programs.add(32);
+        m.tracks.add(bass);
+        m.notes.add(note(2, 40, 0, 1));
+        m.notes.add(note(2, 41, 1, 2));
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/41")), m);
+        find(panel.view(), Button.class, "Game").performClick();
+        android.app.AlertDialog dialog =
+                org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+        assertNotNull("it still asks which part", dialog);
+        assertTrue(dialog.isShowing());
+        dialog.dismiss();
+        panel.release();
+    }
+
+    @Test public void aSongWhoseTracksHoldNoNotesHasNoPartToPlay() {
+        MidiFile m = song(1, false);
+        m.tracks.get(0).noteCount = 0;     // the notes are there, so the button is, but no part is playable
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/42")), m);
+        Button game = find(panel.view(), Button.class, "Game");
+        assertNotNull(game);
+        game.performClick();
+        assertNotNull("the viewer stays put", find(panel.view(), Button.class, "Game"));
+        panel.release();
+    }
+
+    @Test public void theGameStartsWhenTheTransportIsPaused() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/43")),
+                song(1, false), player);
+        View view = panel.view();
+        panel.preparedListener().onPrepared(player);
+        player.playing = false;
+        find(view, Button.class, "Game").performClick();
+        settle(50);
+        assertNull("the game took the screen without pausing anything",
+                find(panel.view(), Button.class, "Game"));
+        panel.release();
+    }
+
+    @Test public void theGameStartsBeforeTheSongIsReady() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/44")),
+                song(1, false), player);
+        find(panel.view(), Button.class, "Game").performClick();
+        settle(50);
+        assertNull(find(panel.view(), Button.class, "Game"));
+        panel.release();
+    }
+
+    @Test public void pressingExitTwiceStillLeavesTheViewer() {
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/45")),
+                song(1, false));
+        find(panel.view(), Button.class, "Game").performClick();
+        settle(60);
+        Button exit = find(panel.view(), Button.class, "exit game");
+        assertNotNull(exit);
+        exit.performClick();
+        settle(60);
+        exit.performClick();               // a second tap, once the game is already gone
+        settle(60);
+        assertNotNull("the viewer cards are back",
+                find(panel.view(), TextView.class, "MIDI format 1"));
+        panel.release();
+    }
+
+    @Test public void afterThePanelIsReleasedTheTransportDoesNothing() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/46")),
+                song(1, false), player);
+        View view = panel.view();
+        panel.preparedListener().onPrepared(player);
+        Button play = find(view, Button.class, "Play");
+        SeekBar bar = find(view, SeekBar.class, null);
+        assertNotNull(play);
+        assertNotNull(bar);
+        panel.release();
+        play.performClick();               // there is no player left to drive
+        panel.seekListener().onProgressChanged(bar, 500, true);
+        assertEquals("Play", play.getText().toString());
+    }
+
+    @Test public void aPlayerThatCannotSeekIsSurvived() {
+        TestPlayer player = new TestPlayer();
+        player.throwOnSeek = true;
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/47")),
+                song(1, false), player);
+        View view = panel.view();
+        panel.preparedListener().onPrepared(player);
+        SeekBar bar = find(view, SeekBar.class, null);
+        assertNotNull(bar);
+        panel.seekListener().onProgressChanged(bar, 400, true);
+        assertNotNull(view);
+        panel.release();
+    }
+
+    @Test public void aPlayerThatCannotSayWhereItIsDoesNotMoveTheView() {
+        TestPlayer player = new TestPlayer();
+        player.position = -1;              // a player that has not found its place yet
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/48")),
+                song(1, false), player);
+        View view = panel.view();
+        panel.preparedListener().onPrepared(player);
+        player.playing = true;
+        panel.ticker.run();
+        assertNotNull(view);
+        panel.release();
+    }
+
+    @Test public void aPhoneThatCannotHandOutAPlayerLeavesTheViewerStanding() {
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/49")),
+                song(1, false)) {
+            @Override android.media.MediaPlayer newPlayer() { return null; }
+        };
+        View view = panel.view();
+        Button play = find(view, Button.class, "Play");
+        assertFalse("nothing can be played on this phone", play.isEnabled());
+        panel.ticker.run();
+        Button game = find(view, Button.class, "Game");
+        assertNotNull(game);
+        game.performClick();
+        settle(50);
+        assertNull("the game still opens without a player", find(panel.view(), Button.class, "Game"));
+        panel.release();
+    }
+
+    @Test public void aPlayerThatCannotAnswerWhileTheGameStartsIsSurvived() {
+        TestPlayer player = new TestPlayer();
+        MidiPanel panel = withPlayer(ctx, playable(Uri.parse("content://media/audio/50")),
+                song(1, false), player);
+        View view = panel.view();
+        panel.preparedListener().onPrepared(player);
+        player.throwOnIsPlaying = true;
+        find(view, Button.class, "Game").performClick();
+        settle(50);
+        assertNull("the game takes the screen anyway",
+                find(panel.view(), Button.class, "Game"));
         panel.release();
     }
 }
