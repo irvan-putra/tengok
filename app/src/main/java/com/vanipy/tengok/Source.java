@@ -21,6 +21,26 @@ import java.io.InputStream;
 public abstract class Source {
 
     /** A remembered share that will not open any more: the fix is picking it again. */
+    /** How a uri is opened, so a test can hand in one that fails without a provider. */
+    interface Opener {
+        InputStream open(Uri uri) throws FileNotFoundException;
+    }
+
+    /**
+     * The one place a content uri becomes a stream, and the one place a lost grant becomes a typed
+     * failure. Package private so a test can hand it an opener that throws or hands back nothing.
+     */
+    static InputStream openContent(Uri uri, Opener opener) throws IOException {
+        InputStream in;
+        try {
+            in = opener.open(uri);
+        } catch (FileNotFoundException e) {
+            throw new AccessLost(e.getMessage());
+        }
+        if (in == null) throw new IOException("the provider returned no stream");
+        return in;
+    }
+
     public static class AccessLost extends IOException {
         public AccessLost(String message) {
             super(message);
@@ -136,19 +156,7 @@ public abstract class Source {
 
         @Override
         public InputStream open() throws IOException {
-            InputStream in;
-            try {
-                in = ctx.getContentResolver().openInputStream(uri);
-            } catch (FileNotFoundException e) {
-                // A content Uri that will not open means the share behind it is
-                // gone: the app that granted it was uninstalled, Android dropped
-                // the persisted grant, or its provider is invisible to tengok.
-                // Typed, so the viewer can offer the one fix (pick it again)
-                // without reading the message Android happened to use.
-                throw new AccessLost(e.getMessage());
-            }
-            if (in == null) throw new IOException("the provider returned no stream");
-            return in;
+            return openContent(uri, u -> ctx.getContentResolver().openInputStream(u));
         }
 
         @Override

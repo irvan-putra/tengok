@@ -8,6 +8,7 @@ import android.provider.OpenableColumns;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -160,6 +161,29 @@ public class SourceTest {
         try {
             assertNull(new Source.UriSource(ctx, uri).openFd());
         } catch (java.io.IOException expected) {
+            assertNotNull(expected.getMessage());
+        }
+    }
+    @Test public void aContentUriThatWillNotOpenSaysTheAccessIsGone() {
+        try {
+            Source.openContent(Uri.parse("content://gone/thing"), u -> {
+                throw new FileNotFoundException("the app that granted this is gone");
+            });
+            fail("an unopenable content uri must be typed, not thrown as a plain IO failure");
+        } catch (Source.AccessLost expected) {
+            assertNotNull(expected.getMessage());
+        } catch (IOException other) {
+            fail("expected AccessLost, got " + other);
+        }
+    }
+
+    @Test public void aProviderThatHandsBackNoStreamIsAnIOException() {
+        try {
+            Source.openContent(Uri.parse("content://docs/nothing"), u -> null);
+            fail("no stream is a failure, not an empty file");
+        } catch (Source.AccessLost unexpected) {
+            fail("a null stream is not lost access");
+        } catch (IOException expected) {
             assertNotNull(expected.getMessage());
         }
     }
