@@ -363,4 +363,38 @@ public class MidiFileTest {
             throw new AssertionError("that file should have parsed: " + e.getMessage(), e);
         }
     }
+
+    @Test public void theReaderRefusesToRunOffTheEnd() throws Exception {
+        MidiFile.Reader r = new MidiFile.Reader(new byte[] {1, 2, 3});
+        try {
+            r.pushBack();
+            fail("there is nothing to push back at the start");
+        } catch (IllegalStateException expected) {
+            assertNotNull(expected.getMessage());
+        }
+        try {
+            r.skip(-1);
+            fail("a negative skip is not a skip");
+        } catch (MidiFile.ParseException expected) {
+            assertNotNull(expected.getMessage());
+        }
+        try {
+            r.skip(10);
+            fail("the bytes are not there");
+        } catch (MidiFile.ParseException expected) {
+            assertNotNull(expected.getMessage());
+        }
+        try {
+            r.text(10);
+            fail("the text is not there");
+        } catch (MidiFile.ParseException expected) {
+            assertNotNull(expected.getMessage());
+        }
+        try {
+            r.subReader(10);
+            fail("the sub-reader cannot be longer than the rest");
+        } catch (MidiFile.ParseException expected) {
+            assertNotNull(expected.getMessage());
+        }
+    }
 }

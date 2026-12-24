@@ -1,7 +1,7 @@
 {
  "totals": {
-  "instructions": 30322,
-  "branches": 2720,
+  "instructions": 30342,
+  "branches": 2725,
   "functions": 643,
   "lines": 4886
  },
@@ -41,7 +41,7 @@
    "com/vanipy/tengok/midi/GameView.java": 2570,
    "com/vanipy/tengok/midi/GmNames.java": 602,
    "com/vanipy/tengok/midi/KeyWindow.java": 343,
-   "com/vanipy/tengok/midi/MidiFile.java": 1398,
+   "com/vanipy/tengok/midi/MidiFile.java": 1418,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 229,
    "com/vanipy/tengok/midi/MidiPanel.java": 1413,
    "com/vanipy/tengok/midi/MidiWriter.java": 579,
@@ -81,7 +81,7 @@
    "com/vanipy/tengok/midi/GameView.java": 227,
    "com/vanipy/tengok/midi/GmNames.java": 8,
    "com/vanipy/tengok/midi/KeyWindow.java": 40,
-   "com/vanipy/tengok/midi/MidiFile.java": 141,
+   "com/vanipy/tengok/midi/MidiFile.java": 146,
    "com/vanipy/tengok/midi/MidiKeyboard.java": 32,
    "com/vanipy/tengok/midi/MidiPanel.java": 115,
    "com/vanipy/tengok/midi/MidiWriter.java": 30,
