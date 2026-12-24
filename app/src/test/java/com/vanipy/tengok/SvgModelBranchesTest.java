@@ -525,4 +525,46 @@ public class SvgModelBranchesTest {
         SvgModel m = parse(wrap("<text x='1' y='1'>kept<defs>skipped</defs>also kept</text>"));
         assertTrue(m.items.size() >= 1);
     }
+
+    @Test public void anExponentEndsAtASpaceAtTheEndOrAtAStrayCharacter() {
+        assertArrayEquals(new float[] {100000f, 5f}, SvgModel.numbers("1e5 5"), 0.001f);
+        assertArrayEquals("the exponent runs to the end of the text",
+                new float[] {100000f}, SvgModel.numbers("1e5"), 0.001f);
+        assertArrayEquals("a character above '9' ends the exponent",
+                new float[] {100000f}, SvgModel.numbers("1e5:"), 0.001f);
+        assertArrayEquals("a sign below '0' ends the exponent and starts the next number",
+                new float[] {100000f, -2f}, SvgModel.numbers("1e5-2"), 0.001f);
+    }
+
+    @Test public void aTextElementWithNothingInItIsNotAnItem() throws IOException {
+        SvgModel m = parse(wrap("<text x='1' y='2'> </text><text x='1' y='2'>Hi</text>"));
+        assertEquals(1, m.items.size());
+        assertTrue(m.items.get(0).text);
+    }
+
+    @Test public void onceTheItemLimitIsReachedLaterTextIsDropped() throws IOException {
+        StringBuilder sb = new StringBuilder("<svg width='10' height='10'>");
+        for (int i = 0; i < SvgModel.MAX_ITEMS - 1; i++) sb.append("<rect width='1' height='1'/>");
+        sb.append("<text x='1' y='1'>the last one in</text>");
+        sb.append("<text x='1' y='1'>and one too many</text>");
+        sb.append("</svg>");
+        SvgModel m = parse(sb.toString());
+        assertEquals(SvgModel.MAX_ITEMS, m.items.size());
+    }
+
+    @Test public void anArcSoShortItIsOneSegmentIsStillDrawn() throws IOException {
+        SvgModel m = parse(wrap("<path d='M0 0 A100 100 0 0 1 1e-7 1e-7' fill='none' stroke='#000'/>"));
+        assertEquals(1, m.items.size());
+        assertTrue(m.items.get(0).ops.length > 0);
+    }
+
+    @Test public void aPathWithAMillionEmptyClosesStopsInsteadOfHanging() throws IOException {
+        StringBuilder d = new StringBuilder();
+        for (int i = 0; i < 1_000_010; i++) d.append('z');
+        long t0 = System.nanoTime();
+        SvgModel m = parse(wrap("<path d='" + d + "' stroke='#000'/>"));
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        assertEquals("nothing to draw from a path that only closes", 0, m.items.size());
+        assertTrue("the guard breaks the loop in well under a second, took " + ms + " ms", ms < 5000);
+    }
 }

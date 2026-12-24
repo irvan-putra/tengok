@@ -673,7 +673,7 @@ public final class SvgModel {
             double rx2 = (double) rx * rx, ry2 = (double) ry * ry;
             double num = rx2 * ry2 - rx2 * y1p * y1p - ry2 * x1p * x1p;
             double den = rx2 * y1p * y1p + ry2 * x1p * x1p;
-            double coef = den == 0 ? 0 : Math.sqrt(Math.max(0, num / den));
+            double coef = Math.sqrt(Math.max(0, num / den));
             if (large == sweep) coef = -coef;
             double cxp = coef * (rx * y1p / ry);
             double cyp = coef * -(ry * x1p / rx);
