@@ -518,4 +518,27 @@ public class OfficeTextTest {
         assertEquals("xl/a.xml", OfficeText.resolve("xl//", "a.xml"));
         assertEquals("a/b.xml", OfficeText.resolve("", "a//b.xml"));
     }
+
+    @Test public void textOutsideAStringRunIsIgnoredAndNestedEntriesAreHandled() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><si>junk<t>Name</t></si><si><si><t>inner</t></si></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1' t='s'><v>0</v></c><c r='B1' t='s'><v>1</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("Name\tinner\n", r.sections.get(0).text);
+    }
+
+    @Test public void aRowInsideARowIsReadAsTheOuterOne() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sheet = "<worksheet><sheetData><row r='1'><row r='2'>"
+                + "<c r='A1'><v>7</v></c></row></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
+        assertTrue(r.sections.get(0).text.contains("7"));
+    }
 }
