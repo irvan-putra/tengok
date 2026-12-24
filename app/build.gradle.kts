@@ -81,6 +81,12 @@ dependencies {
     implementation("androidx.media3:media3-common:$media3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1") // test-only, not in the APK
+    // Test-only. The MIDI framework classes in the SDK stub jar cannot be
+    // instantiated in a JVM test (MidiOutputPort's constructor is not there at
+    // all), so a real keyboard port cannot be built. Mockito's inline mock
+    // maker allocates the instance without calling a constructor, which is
+    // exactly the obstacle, and records the calls the real code makes.
+    testImplementation("org.mockito:mockito-core:5.14.2")
 }
 
 jacoco {
