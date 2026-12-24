@@ -304,21 +304,34 @@ public class ZipIndexTest {
         p32(b, c + 20, Math.max(1, packed / 2));
         try { ZipIndex.open(b, 0); fail("half a stream is not a stream"); } catch (IOException expected) { }
     }
-    @Test public void aStreamThatStopsShortIsRefusedRatherThanHalfOpened() throws Exception {
-        byte[] b = zip("file.txt");
-        // The directory claims four compressed bytes; the deflate stream needs more, so inflate
-        // runs out of input and returns nothing while the stream is not finished.
-        for (int i = 0; i < b.length - 4; i++) {
-            if (b[i] == 80 && b[i + 1] == 75 && b[i + 2] == 1 && b[i + 3] == 2) {
-                // One byte short of the real stream: inflate consumes everything it was given,
-                // decodes nothing more, and the stream is not finished.
-                int packed = (b[i + 20] & 255) | ((b[i + 21] & 255) << 8)
-                        | ((b[i + 22] & 255) << 16) | ((b[i + 23] & 255) << 24);
-                p32(b, i + 20, packed - 9);
-                break;
-            }
+    @Test public void aStreamThatStopsBetweenBlocksIsRefused() throws Exception {
+        // Cutting a real deflate stream short lands mid-symbol, and inflate reports that as invalid
+        // data rather than as missing input. This fixture is the other shape: a stored block that
+        // declares four bytes and carries two, so inflate consumes everything it was given, writes
+        // nothing, and is not finished. That is the one case where silence must be refused instead
+        // of read as the end of the entry.
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 400; i++) body.append("line ").append(i).append('\n');
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream z = new ZipOutputStream(out)) {
+            z.putNextEntry(new ZipEntry("long.txt"));
+            z.write(body.toString().getBytes("UTF-8"));
+            z.closeEntry();
         }
-        try { ZipIndex.open(b, 0); fail("a truncated stream must be refused"); }
-        catch (IOException expected) { assertNotNull(expected.getMessage()); }
+        byte[] b = out.toByteArray();
+        int c = central(b);
+        int p = (int) ((b[c + 42] & 255L) | ((b[c + 43] & 255L) << 8)
+                | ((b[c + 44] & 255L) << 16) | ((b[c + 45] & 255L) << 24));
+        int start = p + 30 + ((b[p + 26] & 255) | ((b[p + 27] & 255) << 8))
+                + ((b[p + 28] & 255) | ((b[p + 29] & 255) << 8));
+        // BFINAL 0, BTYPE 00 (stored), LEN 4, NLEN ~LEN, then two of the four bytes.
+        byte[] head = {0, 4, 0, (byte) 0xfb, (byte) 0xff, 'a', 'b'};
+        System.arraycopy(head, 0, b, start, head.length);
+        p32(b, c + 20, head.length);
+        p32(b, c + 24, 4);
+        try { ZipIndex.open(b, 0); fail("a stream that stops between blocks must be refused"); }
+        catch (IOException expected) {
+            assertEquals("ZIP compressed data is truncated or invalid.", expected.getMessage());
+        }
     }
 }
