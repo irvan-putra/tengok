@@ -489,4 +489,10 @@ public class SvgModelBranchesTest {
         for (int i = 0; i < 200_005; i++) sb.append("1 ");
         assertEquals(200_001, SvgModel.numbers(sb.toString()).length);
     }
+
+    @Test public void pathDataStopsAfterAMillionTokens() throws Exception {
+        StringBuilder d = new StringBuilder("M1 1 ");
+        for (int i = 0; i < 1_000_010; i++) d.append("1 ");
+        parse(wrap("<path d='" + d + "'/>"));
+    }
 }
