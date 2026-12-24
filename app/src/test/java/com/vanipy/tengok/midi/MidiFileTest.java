@@ -428,4 +428,36 @@ public class MidiFileTest {
         assertNotNull("two tracks that add up past the limit", reason);
         assertTrue(reason, reason.contains("too many") || reason.contains("truncated"));
     }
+
+    @Test public void aHeaderWithTheWrongMagicIsRejected() {
+        byte[] d = midi(1, 480, b(0, 0xFF, 0x2F, 0));
+        d[1] = 'X';
+        assertTrue(reason(d).contains("MThd"));
+    }
+
+    @Test public void aTrackWithTheWrongMagicIsRejected() {
+        byte[] d = cat(header(1, 1, 480), chunk("MTrX", b(0, 0xFF, 0x2F, 0)));
+        assertTrue(reason(d).contains("MTrk"));
+    }
+
+    @Test public void aTrackKeepsItsLowestAndHighestPitch() {
+        MidiFile m = parse(midi(1, 480, b(
+                0, 0x90, 60, 100, 0x60, 0x80, 60, 0,
+                0, 0x90, 48, 100, 0x60, 0x80, 48, 0,
+                0, 0xFF, 0x2F, 0)));
+        assertEquals(48, m.tracks.get(0).minPitch);
+        assertEquals(60, m.tracks.get(0).maxPitch);
+    }
+
+    @Test public void aSingleTempoAtTheStartAndOneLaterInTheTrack() {
+        MidiFile single = parse(midi(1, 480,
+                b(0, 0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20, 0, 0xFF, 0x2F, 0)));
+        assertEquals(1, single.tempos.size());
+        assertEquals(500000, single.tempos.get(0).usPerQuarter);
+        MidiFile later = parse(midi(1, 480,
+                b(0, 0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20,
+                  0x60, 0xFF, 0x51, 0x03, 0x03, 0xD0, 0x90,
+                  0, 0xFF, 0x2F, 0)));
+        assertEquals(2, later.tempos.size());
+    }
 }
