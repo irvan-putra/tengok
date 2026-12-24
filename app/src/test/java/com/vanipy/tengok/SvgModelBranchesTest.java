@@ -418,4 +418,57 @@ public class SvgModelBranchesTest {
         assertEquals(1, m.items.size());
         assertTrue(m.skipped.toString(), m.skipped.contains("gradient and pattern paints (drawn flat gray)"));
     }
+
+    @Test public void pathCommandsThatRunOutOfNumbersStopCleanly() throws Exception {
+        assertEquals(1, parse(wrap("<path d='M1 1 H'/>")).items.size());
+        assertEquals(1, parse(wrap("<path d='M1 1 V'/>")).items.size());
+        assertEquals(1, parse(wrap("<path d='M1 1 A1 1 0 0 0 5'/>")).items.size());
+        assertEquals(1, parse(wrap("<path d='M1 1 L2 2 !'/>")).items.size());
+    }
+
+    @Test public void arcsThatDegenerateGrowAndTurnBothWays() throws Exception {
+        assertEquals(1, parse(wrap("<path d='M1 1 A0 0 0 0 0 5 5'/>")).items.size());
+        assertEquals(1, parse(wrap("<path d='M1 1 A2 2 0 1 1 5 5'/>")).items.size());
+        assertEquals(1, parse(wrap("<path d='M1 1 A2 2 0 0 0 5 5'/>")).items.size());
+        assertEquals(1, parse(wrap("<path d='M1 1 A2 2 0 1 0 5 5'/>")).items.size());
+    }
+
+    @Test public void aSingleNumberTranslateLeavesYAtZero() throws Exception {
+        assertEquals(1, parse(wrap("<rect x='1' y='1' width='2' height='2' transform='translate(5)'/>")).items.size());
+    }
+
+    @Test public void pathCommandsBeforeAnyMoveDrawNothing() throws Exception {
+        parse(wrap("<path d='H5'/>"));
+        parse(wrap("<path d='V5'/>"));
+        parse(wrap("<path d='A1 1 0 0 0 5 5'/>"));
+        parse(wrap("<path d='L5 5'/>"));
+    }
+
+    @Test public void anArcWithOneRadiusZeroIsAStraightLine() throws Exception {
+        parse(wrap("<path d='M1 1 A2 0 0 0 0 5 5'/>"));
+        parse(wrap("<path d='M1 1 A2 2 0 1 0 5 5'/>"));
+    }
+
+    @Test public void aTransformWithNoArgumentsIsIgnored() throws Exception {
+        parse(wrap("<rect x='1' y='1' width='2' height='2' transform='translate()'/>"));
+        parse(wrap("<rect x='1' y='1' width='2' height='2' transform='scale()'/>"));
+        parse(wrap("<rect x='1' y='1' width='2' height='2' transform='rotate()'/>"));
+    }
+
+    @Test public void textThatIsOnlySpacesAddsNothing() throws Exception {
+        assertEquals(0, parse(wrap("<text x='1' y='1'>   \n  </text>")).items.size());
+    }
+
+    @Test public void anArcTurnsBothWaysAndInvertsItsCoefficient() throws Exception {
+        parse(wrap("<path d='M1 1 A2 2 0 1 0 5 5'/>"));
+        parse(wrap("<path d='M1 1 A2 2 0 0 1 5 5'/>"));
+        parse(wrap("<path d='M1 1 A2 2 0 0 0 5 5'/>"));
+        parse(wrap("<path d='M1 1 A2 2 0 1 1 5 5'/>"));
+    }
+
+    @Test public void pathDataThatStartsWithoutACommandStops() throws Exception {
+        parse(wrap("<path d='5 5 5'/>"));
+        parse(wrap("<path d='M1 1 L'/>"));
+        parse(wrap("<path d='M1 1 Z 5'/>"));
+    }
 }
