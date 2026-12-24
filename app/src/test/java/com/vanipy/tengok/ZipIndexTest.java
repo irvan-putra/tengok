@@ -304,4 +304,14 @@ public class ZipIndexTest {
         p32(b, c + 20, Math.max(1, packed / 2));
         try { ZipIndex.open(b, 0); fail("half a stream is not a stream"); } catch (IOException expected) { }
     }
+    @Test public void aStreamThatStopsShortIsRefusedRatherThanHalfOpened() throws Exception {
+        byte[] b = zip("file.txt");
+        // The directory claims four compressed bytes; the deflate stream needs more, so inflate
+        // runs out of input and returns nothing while the stream is not finished.
+        for (int i = 0; i < b.length - 4; i++) {
+            if (b[i] == 80 && b[i + 1] == 75 && b[i + 2] == 1 && b[i + 3] == 2) { p16(b, i + 20, 4); break; }
+        }
+        try { ZipIndex.open(b, 0); fail("a truncated stream must be refused"); }
+        catch (IOException expected) { assertNotNull(expected.getMessage()); }
+    }
 }
