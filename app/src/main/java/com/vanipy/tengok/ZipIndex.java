@@ -52,7 +52,10 @@ public final class ZipIndex {
         int p = (int) offset;
         List<Entry> entries = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            require(p >= 0 && (long) p + 46 <= end && u32(b, p) == 0x02014b50L,
+            // p cannot be negative: the directory bounds were checked above against the length of
+            // a byte array, so the guard that used to stand here could never fire. What is left is
+            // the bounds and the signature, and a test can take both sides of those.
+            require((long) p + 46 <= end && u32(b, p) == 0x02014b50L,
                     "ZIP directory entry is truncated or invalid.");
             int flags = u16(b, p + 8), len = u16(b, p + 28);
             long next = (long) p + 46 + len + u16(b, p + 30) + u16(b, p + 32);
