@@ -495,4 +495,22 @@ public class SvgModelBranchesTest {
         for (int i = 0; i < 1_000_010; i++) d.append("1 ");
         parse(wrap("<path d='" + d + "'/>"));
     }
+
+    @Test public void aVeryLongTextElementStopsGrowingAtTheBufferLimit() throws Exception {
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 2500; i++) body.append('x');
+        // the entity splits the text into two chunks, so the second one meets the cap
+        SvgModel m = parse(wrap("<text x='1' y='1'>" + body + "&amp;tail</text>"));
+        assertEquals(1, m.items.size());
+        assertTrue("the text stops at its buffer limit", m.items.get(0).content.length() < 2600);
+    }
+
+    @Test public void anExponentWithNoDigitsFallsBackToTheNumber() {
+        assertArrayEquals("an exponent with no digits ends the list", new float[]{1}, SvgModel.numbers("1e 2"), 0f);
+        assertArrayEquals(new float[]{1}, SvgModel.numbers("1e"), 0f);
+    }
+
+    @Test public void anArcSoShortItNeedsOneSegment() throws Exception {
+        parse(wrap("<path d='M1 1 A2 2 0 0 0 1.0001 1.0001'/>"));
+    }
 }
