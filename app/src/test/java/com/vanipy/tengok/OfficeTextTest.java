@@ -554,4 +554,17 @@ public class OfficeTextTest {
                 "xl/worksheets/sheet1.xml", sheet));
         assertEquals("7\tName\n", r.sections.get(0).text);
     }
+
+    @Test public void aSharedStringTablePastItsLimitStopsReading() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        StringBuilder sst = new StringBuilder("<sst>");
+        for (int i = 0; i <= 200_000; i++) sst.append("<si><t>").append(i).append("</t></si>");
+        sst.append("</sst>");
+        String sheet = "<worksheet><sheetData><row r='1'><c r='A1' t='s'><v>0</v></c></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst.toString(),
+                "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("0", r.sections.get(0).text.trim());
+    }
 }
