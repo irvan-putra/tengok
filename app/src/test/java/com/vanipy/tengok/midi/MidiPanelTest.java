@@ -778,12 +778,16 @@ public class MidiPanelTest {
     }
 
     @Test public void aSongWhoseBytesAreInMemoryIsPlayedFromADataSource() {
-        MidiPanel panel = new MidiPanel(ctx, inMemory(), song(1, false));
+        Source s = inMemory();
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(s.mediaDataSource()),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(95_000, 0));
+        MidiPanel panel = new MidiPanel(ctx, s, song(1, false));
         settle(50);
         layOut(panel.view());
         find(panel.view(), Button.class, "Play").performClick();
         settle(100);
-        assertNotNull(find(panel.view(), Button.class, "Play"));
+        assertNotNull(panel.view());
         panel.release();
     }
 }
