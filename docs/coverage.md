@@ -40,6 +40,14 @@ so inflate returns nothing with the stream finished, the arm completes, and the 
 So when a line refuses to move, ask which of the two paths through it a test could complete,
 rather than writing a fifth fixture for the path that throws.
 
+Some calls cannot be made to succeed in a JVM test at all, and then no fixture will ever credit the
+line. `MediaPlayer.setDataSource(MediaDataSource)` is one: every `AudioPanel` test builds the panel
+from a `Source.BytesSource`, so line 77 runs on every one of them, and it still reads as missed
+because the call throws in Robolectric and the block never completes. `MidiPanel` line 299 is the
+same line in the other panel. The MIDI keyboard is the other shape: `MidiOutputPort` cannot be
+constructed in a test at all - `NoSuchMethodException` on its only constructor, and a shadow
+constructor does not add one - so the port-opening path can never run.
+
 The same rule explains a line that a test plainly executes and the report still shows as missed.
 A statement like `return ctx.getContentResolver().openFileDescriptor(uri, "r");` or
 `player.setDataSource(path);` sits at the end of its block, so its probe is placed after the call.
