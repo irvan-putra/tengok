@@ -397,4 +397,35 @@ public class MidiFileTest {
             assertNotNull(expected.getMessage());
         }
     }
+
+    @Test public void aTrackWithMoreEventsThanTheLimitIsRefused() {
+        int events = 2_000_001;
+        byte[] body = new byte[events * 4];
+        for (int i = 0; i < events; i++) {
+            int o = i * 4;
+            body[o] = 0;              // delta
+            body[o + 1] = (byte) 0xFF; // meta
+            body[o + 2] = 0x01;       // text
+            body[o + 3] = 0;          // no bytes
+        }
+        String reason = reason(midi(0, 480, body));
+        assertNotNull(reason);
+        assertTrue(reason, reason.contains("too many") || reason.contains("truncated"));
+    }
+
+    @Test public void tooManyEventsAcrossTracksAreRefused() {
+        int almost = 1_999_999;
+        byte[] big = new byte[almost * 4];
+        for (int i = 0; i < almost; i++) {
+            int o = i * 4;
+            big[o] = 0;
+            big[o + 1] = (byte) 0xFF;
+            big[o + 2] = 0x01;
+            big[o + 3] = 0;
+        }
+        byte[] small = {0, (byte) 0xFF, 0x01, 0, 0, (byte) 0xFF, 0x01, 0};
+        String reason = reason(midi(1, 480, big, small));
+        assertNotNull("two tracks that add up past the limit", reason);
+        assertTrue(reason, reason.contains("too many") || reason.contains("truncated"));
+    }
 }

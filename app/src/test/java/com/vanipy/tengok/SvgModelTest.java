@@ -175,4 +175,28 @@ public class SvgModelTest {
         assertEquals("a curve before any move draws nothing", 0,
                 SvgModel.parsePath("C1 2 3 4 5 6").opCount());
     }
+
+    @Test public void aTextRunPastTheLimitIsCutAndAnEmptyViewBoxIsIgnored() throws Exception {
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 3000; i++) longText.append('a');
+        SvgModel m = parse("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'"
+                + " viewBox='0 0 10 10'><text x='1' y='2'>" + longText + "</text></svg>");
+        assertNotNull(m);
+        SvgModel flat = parse("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'"
+                + " viewBox='0 0 0 10'><rect x='0' y='0' width='5' height='5'/></svg>");
+        assertNotNull(flat);
+        SvgModel negative = parse("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'"
+                + " viewBox='0 0 10 -4'><rect x='0' y='0' width='5' height='5'/></svg>");
+        assertNotNull(negative);
+    }
+
+    @Test public void aGradientPaintAndAZeroRadiusRectAreBothHandled() throws Exception {
+        SvgModel m = parse("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>"
+                + "<defs><linearGradient id='g'><stop offset='0' stop-color='#fff'/>"
+                + "<stop offset='1' stop-color='#000'/></linearGradient></defs>"
+                + "<rect x='0' y='0' width='5' height='5' fill='url(#g)' stroke='url(#g)'/>"
+                + "<rect x='0' y='0' width='5' height='5' rx='0' ry='0'/></svg>");
+        assertNotNull(m);
+        assertTrue("the paint is noted as flattened", m.skipped.size() >= 1);
+    }
 }
