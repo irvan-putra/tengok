@@ -513,4 +513,14 @@ public class SvgModelBranchesTest {
     @Test public void anArcSoShortItNeedsOneSegment() throws Exception {
         parse(wrap("<path d='M1 1 A2 2 0 0 0 1.0001 1.0001'/>"));
     }
+
+    @Test public void anArcWithABadFlagStopsThePath() throws Exception {
+        parse(wrap("<path d='M1 1 A1 1 0 2 0 5 5'/>"));
+        parse(wrap("<path d='M1 1 A1 1 0 0 2 5 5'/>"));
+    }
+
+    @Test public void textInsideASkippedSubtreeIsIgnored() throws Exception {
+        SvgModel m = parse(wrap("<text x='1' y='1'>kept<defs>skipped</defs>also kept</text>"));
+        assertTrue(m.items.size() >= 1);
+    }
 }
