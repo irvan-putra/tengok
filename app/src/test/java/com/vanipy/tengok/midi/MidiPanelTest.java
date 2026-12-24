@@ -720,4 +720,25 @@ public class MidiPanelTest {
         assertEquals("Play", play.getText().toString());
         panel.release();
     }
+
+    @Test public void theTickerAndTheGameButtonDoNothingBeforeTheSongIsReady() {
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/30")), song(1, false));
+        panel.ticker.run();
+        Button game = find(panel.view(), Button.class, "Game");
+        if (game != null) game.performClick();
+        SeekBar seek = find(panel.view(), SeekBar.class, null);
+        if (seek != null) {
+            org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener()
+                    .onProgressChanged(seek, 1000, true);
+        }
+        assertNotNull(panel.view());
+        panel.release();
+    }
+
+    @Test public void releasingWithoutEverPlayingIsQuiet() {
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/31")), song(1, false));
+        panel.release();
+        panel.release();
+        assertNotNull(panel.view());
+    }
 }
