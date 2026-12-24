@@ -377,6 +377,19 @@ public final class SvgModel {
         return length(s, fallback);
     }
 
+    /**
+     * The number a token holds, or null when it is not one this device can hold. One place decides
+     * both questions - is it a number, and does it fit - so every caller fails the same way.
+     */
+    static Float number(String token) {
+        try {
+            float v = Float.parseFloat(token);
+            return Float.isNaN(v) || Float.isInfinite(v) ? null : v;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     static float length(String s, float fallback) {
         if (s == null) return fallback;
         s = s.trim().toLowerCase(Locale.ROOT);
@@ -389,12 +402,8 @@ public final class SvgModel {
         else if (s.endsWith("cm")) { s = s.substring(0, s.length() - 2); mult = 96f / 2.54f; }
         else if (s.endsWith("in")) { s = s.substring(0, s.length() - 2); mult = 96f; }
         else if (s.endsWith("em")) { s = s.substring(0, s.length() - 2); mult = 16f; }
-        try {
-            float v = Float.parseFloat(s.trim()) * mult;
-            return Float.isNaN(v) || Float.isInfinite(v) ? fallback : v;
-        } catch (NumberFormatException e) {
-            return fallback;
-        }
+        Float v = number(s.trim());
+        return v == null ? fallback : v * mult;
     }
 
     /** All numbers in a list separated by commas and/or spaces. */
@@ -454,12 +463,8 @@ public final class SvgModel {
                 while (i < s.length() && s.charAt(i) >= '0' && s.charAt(i) <= '9') { i++; expDigits++; }
                 if (expDigits == 0) i = save;
             }
-            try {
-                float v = Float.parseFloat(s.substring(start, i));
-                return Float.isNaN(v) || Float.isInfinite(v) ? 0f : v;
-            } catch (NumberFormatException e) {
-                return 0f;
-            }
+            Float v = number(s.substring(start, i));
+            return v == null ? 0f : v;
         }
 
         /** Arc flags are single characters that may touch the next number. */

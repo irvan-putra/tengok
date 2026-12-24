@@ -403,6 +403,8 @@ public class SvgModelBranchesTest {
         assertArrayEquals(new float[]{1, 2}, SvgModel.numbers("\r1 2"), 0f);
         assertArrayEquals(new float[]{1, 2}, SvgModel.numbers("+1 +2"), 0f);
         assertArrayEquals(new float[]{1000, 0.001f}, SvgModel.numbers("1e+3 1e-3"), 0f);
+        assertArrayEquals(new float[]{100000}, SvgModel.numbers("1E5"), 0f);
+        assertArrayEquals("a sign with nothing after it reads as zero", new float[]{0, 0}, SvgModel.numbers("+ -"), 0f);
         assertArrayEquals("a number too large to hold reads as zero", new float[]{0}, SvgModel.numbers("1e999"), 0f);
     }
 
@@ -470,5 +472,15 @@ public class SvgModelBranchesTest {
         parse(wrap("<path d='5 5 5'/>"));
         parse(wrap("<path d='M1 1 L'/>"));
         parse(wrap("<path d='M1 1 Z 5'/>"));
+    }
+
+    @Test public void aTokenThatIsNotANumberIsAbsentRatherThanGuessed() {
+        assertEquals(2.5f, SvgModel.number("2.5"), 0f);
+        assertNull("not a number", SvgModel.number("abc"));
+        assertNull("not a number", SvgModel.number("NaN"));
+        assertNull("too large to hold", SvgModel.number("1e999"));
+        assertEquals(7f, SvgModel.length("abc", 7f), 0f);
+        assertEquals(7f, SvgModel.length("nan", 7f), 0f);
+        assertEquals(96f, SvgModel.length("1in", 0f), 0f);
     }
 }
