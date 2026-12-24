@@ -474,4 +474,14 @@ public class MidiFileTest {
             assertTrue("track magic byte " + i, reason(d).contains("MTrk"));
         }
     }
+
+    @Test public void notesLeftOpenStillSetTheTracksLowestAndHighestPitch() {
+        MidiFile m = parse(midi(1, 480, b(
+                0, 0x90, 60, 100,
+                0, 0x90, 48, 100,
+                0, 0xFF, 0x2F, 0)));
+        assertEquals(2, m.notes.size());
+        assertEquals(48, m.tracks.get(0).minPitch);
+        assertEquals(60, m.tracks.get(0).maxPitch);
+    }
 }
