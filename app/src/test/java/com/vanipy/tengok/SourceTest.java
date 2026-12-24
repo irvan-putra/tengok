@@ -187,4 +187,32 @@ public class SourceTest {
             assertNotNull(expected.getMessage());
         }
     }
+
+    @Test public void aRegisteredProviderHandsBackAFileDescriptor() throws Exception {
+        Uri uri = Uri.parse("content://media/audio/9");
+        File f = File.createTempFile("audio", ".mp3");
+        f.deleteOnExit();
+        Files.write(f.toPath(), HELLO);
+        android.content.ContentProvider provider = new android.content.ContentProvider() {
+            @Override public boolean onCreate() { return true; }
+            @Override public android.os.ParcelFileDescriptor openFile(Uri u, String mode)
+                    throws FileNotFoundException {
+                return android.os.ParcelFileDescriptor.open(
+                        f, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+            }
+            @Override public android.database.Cursor query(Uri u, String[] projection, String selection,
+                    String[] args, String sort) { return null; }
+            @Override public String getType(Uri u) { return "audio/mpeg"; }
+            @Override public Uri insert(Uri u, android.content.ContentValues values) { return null; }
+            @Override public int delete(Uri u, String selection, String[] args) { return 0; }
+            @Override public int update(Uri u, android.content.ContentValues values, String selection,
+                    String[] args) { return 0; }
+        };
+        android.content.pm.ProviderInfo info = new android.content.pm.ProviderInfo();
+        info.authority = "media";
+        provider.attachInfo(ctx, info);
+        Shadows.shadowOf(ctx.getContentResolver()).registerProviderInternal("media", provider);
+        Source s = new Source.UriSource(ctx, uri);
+        assertNotNull("a registered provider hands back a descriptor", s.openFd());
+    }
 }
