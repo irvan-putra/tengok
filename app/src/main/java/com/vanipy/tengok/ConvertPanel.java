@@ -103,22 +103,12 @@ public class ConvertPanel {
         }
         Uri dest = data.getData();
         say("Converting...");
-        switch (kind) {
-            case IMAGE:
-            case TEXT:
-                new Thread(() -> convertLocal(t, dest), "tengok-convert").start();
-                break;
-            case AUDIO:
-            case VIDEO:
-                convertWithTransformer(t, dest);
-                break;
-            default:
-                // A kind with no targets never gets a button, so no destination
-                // can be pending for it today. This arm stays anyway: it is the
-                // guard for a kind nobody has enumerated yet, and a new target
-                // added without a handler here should say so rather than fail
-                // silently. It is uncovered, and that is recorded, not hidden.
-                say("This file has no conversions.");
+        // The route comes from the target that asked for this destination, so there is no arm for a
+        // kind nobody has enumerated: a target cannot be created without naming its route.
+        if (t.background) {
+            new Thread(() -> convertLocal(t, dest), "tengok-convert").start();
+        } else {
+            convertWithTransformer(t, dest);
         }
     }
 
