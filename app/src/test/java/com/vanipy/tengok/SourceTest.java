@@ -242,4 +242,27 @@ public class SourceTest {
         assertEquals("name", s.name);
         assertEquals(-1, s.size);
     }
+
+    @Test public void aProviderThatThrowsWhenAskedForNameAndSizeFallsBack() {
+        Uri uri = Uri.parse("content://hostile/doc/1");
+        android.content.ContentProvider provider = new android.content.ContentProvider() {
+            @Override public boolean onCreate() { return true; }
+            @Override public android.database.Cursor query(Uri u, String[] projection, String selection,
+                    String[] args, String sort) {
+                throw new SecurityException("this provider does not answer questions");
+            }
+            @Override public String getType(Uri u) { return "application/octet-stream"; }
+            @Override public Uri insert(Uri u, android.content.ContentValues values) { return null; }
+            @Override public int delete(Uri u, String selection, String[] args) { return 0; }
+            @Override public int update(Uri u, android.content.ContentValues values, String selection,
+                    String[] args) { return 0; }
+        };
+        android.content.pm.ProviderInfo info = new android.content.pm.ProviderInfo();
+        info.authority = "hostile";
+        provider.attachInfo(ctx, info);
+        Shadows.shadowOf(ctx.getContentResolver()).registerProviderInternal("hostile", provider);
+        Source s = new Source.UriSource(ctx, uri);
+        assertEquals("1", s.name);
+        assertEquals(-1, s.size);
+    }
 }
