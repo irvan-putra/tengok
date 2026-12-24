@@ -401,4 +401,24 @@ public class OfficeTextTest {
         assertEquals("Sheet", r.sections.get(0).title);
         assertTrue(r.sections.get(0).text.contains("7"));
     }
+    @Test
+    public void aSheetThatRunsPastTheBudgetIsCutAndSaysItIsTruncated() throws Exception {
+        StringBuilder rows = new StringBuilder();
+        char[] chunk = new char[400];
+        java.util.Arrays.fill(chunk, 'x');
+        String cell = new String(chunk);
+        for (int r = 1; r <= 2000; r++) {
+            rows.append("<row r=\"").append(r).append("\"><c r=\"A").append(r)
+                .append("\" t=\"inlineStr\"><is><t>").append(cell).append("</t></is></c></row>");
+        }
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='Big' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sheet = "<worksheet><sheetData>" + rows + "</sheetData></worksheet>";
+
+        OfficeText.Result r =
+            OfficeText.read(zip("xl/workbook.xml", wb, "xl/_rels/workbook.xml.rels", rels,
+                "xl/worksheets/sheet1.xml", sheet));
+
+        assertTrue("a sheet past the budget is marked truncated", r.truncated);
+    }
 }
