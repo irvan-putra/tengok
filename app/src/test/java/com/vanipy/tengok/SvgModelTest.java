@@ -138,4 +138,18 @@ public class SvgModelTest {
         assertNull("a word ends the run of numbers", sc.next());
         assertEquals(-0.5f, new SvgModel.NumberScanner("-.5 -0.25 0").next(), 0.001f);
     }
+
+    @Test public void aDegenerateArcAndAnEmptyCurveAreDrawnAsSomething() {
+        SvgModel.PathBuilder flat = SvgModel.parsePath("M0 0 a0 0 0 1 1 10 0");
+        assertTrue("a zero-radius arc is still an op", flat.opCount() >= 1);
+        SvgModel.PathBuilder dot = SvgModel.parsePath("M0 0 C0 0 0 0 0 0");
+        assertTrue("a curve with no length is still an op", dot.opCount() >= 1);
+    }
+
+    @Test public void aCommandWithNoNumbersEndsThePath() {
+        assertEquals(1, SvgModel.parsePath("M0 0 L").opCount());
+        assertEquals(1, SvgModel.parsePath("M0 0 h").opCount());
+        assertTrue(SvgModel.parsePath("M0 0 L10 0 Z").opCount() >= 2);
+        assertTrue(SvgModel.parsePath("M0 0 L10 0 \u0000").opCount() >= 2);
+    }
 }
