@@ -49,7 +49,7 @@ public class MidiPanel {
     private boolean released;
     private GameController game;
 
-    private final Runnable ticker = new Runnable() {
+    final Runnable ticker = new Runnable() {
         @Override
         public void run() {
             if (released || player == null || !prepared) return;
@@ -150,26 +150,7 @@ public class MidiPanel {
         transport.addView(row);
         seek = new SeekBar(ctx);
         seek.setMax(Math.max(1, (int) (midi.durationSeconds * 1000)));
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
-                if (fromUser && prepared && player != null) {
-                    try {
-                        player.seekTo(progress);
-                        updateClock(progress);
-                    } catch (IllegalStateException ignored) {
-                    }
-                }
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar sb) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar sb) {
-            }
-        });
+        seek.setOnSeekBarChangeListener(seekListener());
         transport.addView(seek);
         TextView synthNote = Ui.muted(ctx,
                 "Plays on this phone's built-in MIDI synth. No files leave the phone.");
@@ -276,9 +257,41 @@ public class MidiPanel {
         }
     }
 
+    /** The player this panel drives; a test can hand in one that answers back. */
+    MediaPlayer newPlayer() {
+        return new MediaPlayer();
+    }
+
+    MediaPlayer.OnPreparedListener preparedListener() {
+        return mp -> {
+            prepared = true;
+            playButton.setEnabled(true);
+            seek.setMax(Math.max(1, mp.getDuration()));
+            Log.i(TAG, "TENGOK-MIDI-PREPARED durationMs=" + mp.getDuration());
+        };
+    }
+
+    MediaPlayer.OnCompletionListener completionListener() {
+        return mp -> {
+            playButton.setText("Play");
+            updateClock(0);
+            if (roll != null) roll.setCursor(-1);
+        };
+    }
+
+    MediaPlayer.OnErrorListener errorListener() {
+        return (mp, what, extra) -> {
+            Log.w(TAG, "TENGOK-MIDI-ERROR what=" + what + " extra=" + extra);
+            DiagLog.log(ctx, "PLAY-ERR midi what=" + what + " extra=" + extra);
+            playButton.setEnabled(false);
+            Toast.makeText(ctx, "This device could not play the MIDI file.", Toast.LENGTH_LONG).show();
+            return true;
+        };
+    }
+
     private void preparePlayer() {
         try {
-            player = new MediaPlayer();
+            player = newPlayer();
             android.media.MediaDataSource memory = source.mediaDataSource();
             Uri uri = source.uri();
             File local = source.localFile();
@@ -291,24 +304,9 @@ public class MidiPanel {
             } else {
                 throw new IllegalStateException("no playable source");
             }
-            player.setOnPreparedListener(mp -> {
-                prepared = true;
-                playButton.setEnabled(true);
-                seek.setMax(Math.max(1, mp.getDuration()));
-                Log.i(TAG, "TENGOK-MIDI-PREPARED durationMs=" + mp.getDuration());
-            });
-            player.setOnCompletionListener(mp -> {
-                playButton.setText("Play");
-                updateClock(0);
-                if (roll != null) roll.setCursor(-1);
-            });
-            player.setOnErrorListener((mp, what, extra) -> {
-                Log.w(TAG, "TENGOK-MIDI-ERROR what=" + what + " extra=" + extra);
-                DiagLog.log(ctx, "PLAY-ERR midi what=" + what + " extra=" + extra);
-                playButton.setEnabled(false);
-                Toast.makeText(ctx, "This device could not play the MIDI file.", Toast.LENGTH_LONG).show();
-                return true;
-            });
+            player.setOnPreparedListener(preparedListener());
+            player.setOnCompletionListener(completionListener());
+            player.setOnErrorListener(errorListener());
             player.prepareAsync();
         } catch (Exception e) {
             Log.w(TAG, "TENGOK-MIDI-ERROR " + e.getClass().getSimpleName());
@@ -317,6 +315,29 @@ public class MidiPanel {
             playButton.setEnabled(false);
             Toast.makeText(ctx, "This device has no MIDI playback: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    SeekBar.OnSeekBarChangeListener seekListener() {
+        return new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (fromUser && prepared && player != null) {
+                    try {
+                        player.seekTo(progress);
+                        updateClock(progress);
+                    } catch (IllegalStateException ignored) {
+                    }
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar sb) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar sb) {
+            }
+        };
     }
 
     private void togglePlay() {
@@ -343,7 +364,7 @@ public class MidiPanel {
      * manual scroll that still shows the line is left alone.
      */
     private void followCursor() {
-        if (roll == null || rollScroll == null) return;
+        if (roll == null) return;
         float x = roll.cursorX();
         if (x < 0) return;
         int vw = rollScroll.getWidth();

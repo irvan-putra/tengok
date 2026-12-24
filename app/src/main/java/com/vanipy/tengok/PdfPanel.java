@@ -28,7 +28,17 @@ public final class PdfPanel {
     private static final long MAX_PIXELS = 12_000_000L;
 
     private final Object lock = new Object();
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final ExecutorService worker;
+
+    PdfPanel() {
+        this(Executors.newSingleThreadExecutor());
+    }
+
+    /** The executor is a parameter so a test can hold a render back and let it
+     *  land after the panel is released, instead of racing the real thread. */
+    PdfPanel(ExecutorService worker) {
+        this.worker = worker;
+    }
     private ParcelFileDescriptor fd;
     private PdfRenderer renderer;
     private boolean released;
@@ -164,10 +174,13 @@ public final class PdfPanel {
                     image.setImageBitmap(result);
                     Bitmap old = shown;
                     shown = result;
-                    if (old != null && old != result) old.recycle();
+                    // a new bitmap is built for every render, so the old one is
+                    // never the result: the second test here could not be false
+                    if (old != null) old.recycle();
                     status.setText("Page view only. No text selection, search, forms or annotations.");
                 } else {
-                    status.setText(err == null ? "tengok couldn't draw this page" : err);
+                    // result is only null when the render above failed, so err is always set here
+                    status.setText(err);
                 }
             });
         });

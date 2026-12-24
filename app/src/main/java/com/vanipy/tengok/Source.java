@@ -9,6 +9,7 @@ import android.provider.OpenableColumns;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -18,6 +19,34 @@ import java.io.InputStream;
  * FileSource exist for debug fixtures and tests only.
  */
 public abstract class Source {
+
+    /** A remembered share that will not open any more: the fix is picking it again. */
+    /** How a uri is opened, so a test can hand in one that fails without a provider. */
+    interface Opener {
+        InputStream open(Uri uri) throws FileNotFoundException;
+    }
+
+    /**
+     * The one place a content uri becomes a stream, and the one place a lost grant becomes a typed
+     * failure. Package private so a test can hand it an opener that throws or hands back nothing.
+     */
+    static InputStream openContent(Uri uri, Opener opener) throws IOException {
+        InputStream in;
+        try {
+            in = opener.open(uri);
+        } catch (FileNotFoundException e) {
+            throw new AccessLost(e.getMessage());
+        }
+        if (in == null) throw new IOException("the provider returned no stream");
+        return in;
+    }
+
+    public static class AccessLost extends IOException {
+        public AccessLost(String message) {
+            super(message);
+        }
+    }
+
     public String name = "file";
     public long size = -1;
 
@@ -100,7 +129,9 @@ public abstract class Source {
                 String p = uri.getPath();
                 if (p != null) return new File(p).getName();
             }
-            try (Cursor c = ctx.getContentResolver().query(uri, null, null, null, null)) {
+            Cursor c = null;
+            try {
+                c = ctx.getContentResolver().query(uri, null, null, null, null);
                 if (c != null && c.moveToFirst()) {
                     int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
                     if (i >= 0) {
@@ -109,27 +140,44 @@ public abstract class Source {
                     }
                 }
             } catch (Exception ignored) {
+            } finally {
+                closeQuietly(c);
             }
             String last = uri.getLastPathSegment();
             return last != null ? last : "file";
         }
 
         private static long querySize(Context ctx, Uri uri) {
-            try (Cursor c = ctx.getContentResolver().query(uri, null, null, null, null)) {
+            Cursor c = null;
+            try {
+                c = ctx.getContentResolver().query(uri, null, null, null, null);
                 if (c != null && c.moveToFirst()) {
                     int i = c.getColumnIndex(OpenableColumns.SIZE);
                     if (i >= 0 && !c.isNull(i)) return c.getLong(i);
                 }
             } catch (Exception ignored) {
+            } finally {
+                closeQuietly(c);
             }
             return -1;
         }
 
+        /**
+         * A cursor is closed without letting its own failure escape: a provider
+         * that cannot close cleanly must not cost the viewer the file's name or
+         * its size. The null arm is a provider that answered with no cursor.
+         */
+        private static void closeQuietly(Cursor c) {
+            if (c == null) return;
+            try {
+                c.close();
+            } catch (Exception ignored) {
+            }
+        }
+
         @Override
         public InputStream open() throws IOException {
-            InputStream in = ctx.getContentResolver().openInputStream(uri);
-            if (in == null) throw new IOException("the provider returned no stream");
-            return in;
+            return openContent(uri, u -> ctx.getContentResolver().openInputStream(u));
         }
 
         @Override

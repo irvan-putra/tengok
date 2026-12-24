@@ -22,13 +22,21 @@ public final class SafeXml {
     }
 
     public static void parse(byte[] data, DefaultHandler handler) throws IOException {
+        parse(data, handler, SAXParserFactory.newInstance());
+    }
+
+    /**
+     * The same door with the parser handed in: a device's parser is not the
+     * desktop one, and this is how a test reaches the paths where it refuses a
+     * feature or cannot be built at all.
+     */
+    static void parse(byte[] data, DefaultHandler handler, SAXParserFactory f) throws IOException {
         int probe = Math.min(data.length, 64 * 1024);
         String head = new String(data, 0, probe, java.nio.charset.StandardCharsets.ISO_8859_1);
         if (head.contains("<!ENTITY") || (head.contains("<!DOCTYPE") && head.contains("["))) {
             throw new IOException("this file declares XML entities, which tengok refuses to expand");
         }
         try {
-            SAXParserFactory f = SAXParserFactory.newInstance();
             f.setNamespaceAware(false);
             trySet(f, "http://xml.org/sax/features/external-general-entities", false);
             trySet(f, "http://xml.org/sax/features/external-parameter-entities", false);
@@ -37,13 +45,18 @@ public final class SafeXml {
             org.xml.sax.XMLReader r = p.getXMLReader();
             r.setContentHandler(handler);
             r.setErrorHandler(handler);
-            r.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+            r.setEntityResolver(SafeXml::emptyEntity);
             r.parse(new InputSource(new ByteArrayInputStream(data)));
         } catch (ParserConfigurationException | SAXException e) {
             if (e.getCause() instanceof IOException) throw (IOException) e.getCause();
             if (e instanceof SAXException && e.getMessage() != null && e.getMessage().startsWith("STOP")) return;
             throw new IOException("the XML could not be read: " + e.getMessage(), e);
         }
+    }
+
+    /** An external entity resolves to nothing: the parse never leaves the phone. */
+    static InputSource emptyEntity(String publicId, String systemId) {
+        return new InputSource(new StringReader(""));
     }
 
     /** Thrown by handlers to stop early when an output limit is reached. */

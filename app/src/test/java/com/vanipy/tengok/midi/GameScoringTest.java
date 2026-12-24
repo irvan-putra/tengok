@@ -190,4 +190,44 @@ public class GameScoringTest {
         s.tick(12400 + GameScoring.GOOD_LATE_MS + 1);
         assertEquals(1, s.miss());
     }
+
+    @Test
+    public void anIndexOutsideTheTrackAnswersMinusOne() {
+        GameScoring s = new GameScoring(song(12.0, 13.0), 1);
+        assertEquals(-1, s.noteStartMs(-1), 0.001);
+        assertEquals(-1, s.noteStartMs(2), 0.001);
+        assertEquals(-1, s.notePitch(-1));
+        assertEquals(-1, s.notePitch(2));
+    }
+
+    @Test
+    public void thePitchAndTheNoteListComeFromTheTrack() {
+        MidiFile m = song(12.0, 13.0);
+        m.notes.get(0).pitch = 64;
+        GameScoring s = new GameScoring(m, 1);
+        assertEquals(64, s.notePitch(0));
+        assertEquals(2, s.allNotes().size());
+        assertEquals(12000.0, s.noteStartMs(0), 0.001);
+    }
+
+    @Test
+    public void aTapBetweenTwoPendingNotesScoresTheNearerOne() {
+        // both notes are inside the window; the second is only compared, and
+        // loses to the one the tap is sitting on
+        GameScoring s = new GameScoring(song(12.0, 12.15), 1);
+        assertEquals(GameScoring.PERFECT, s.strike(60, 12000));
+        assertEquals("the other note is still to come", 1, s.nextPendingIndex());
+    }
+
+    @Test
+    public void aNoteThatStartsBeforeTheSongIsCountedBad() {
+        MidiFile m = song(3.0);
+        MidiFile.Note early = new MidiFile.Note();
+        early.track = 1;
+        early.pitch = 60;
+        early.startSec = -1.0;
+        early.endSec = 0.5;
+        m.notes.add(early);
+        assertEquals(1, new GameScoring(m, 1).badTimeCount());
+    }
 }

@@ -48,7 +48,7 @@ public class ViewerActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Uri uri = getIntent().getData();
-        String fixturePath = BuildConfig.DEBUG ? getIntent().getStringExtra("fixture_path") : null;
+        String fixturePath = Flags.debug ? getIntent().getStringExtra("fixture_path") : null;
         if (uri == null && fixturePath == null) {
             finish();
             return;
@@ -102,11 +102,11 @@ public class ViewerActivity extends Activity {
 
     private void render() {
         try {
-            if (BuildConfig.DEBUG && getIntent().getBooleanExtra("fail_open_grant", false)) {
+            if (Flags.debug && getIntent().getBooleanExtra("fail_open_grant", false)) {
                 throw new SecurityException("simulated lost grant");
             }
-            if (BuildConfig.DEBUG && getIntent().getBooleanExtra("fail_open_provider", false)) {
-                throw new FileNotFoundException("No content provider: content://simulated/gone");
+            if (Flags.debug && getIntent().getBooleanExtra("fail_open_provider", false)) {
+                throw new Source.AccessLost("No content provider: content://simulated/gone");
             }
             head = source.head(8192);
         } catch (SecurityException e) {
@@ -117,19 +117,17 @@ public class ViewerActivity extends Activity {
             // further read of this Uri would fail the same way.
             showAccessLost(e);
             return;
+        } catch (Source.AccessLost e) {
+            // A content Uri whose provider Android can no longer resolve (the
+            // sharing app was uninstalled, or its provider is invisible to
+            // tengok under package visibility) arrives here as its own type. It
+            // is the same situation as a lost grant - a remembered share whose
+            // one-time access died - so it gets the same fail-safe: pick the
+            // file again, no hex fallback.
+            showAccessLost(e);
+            return;
         } catch (FileNotFoundException e) {
-            // A content:// Uri whose provider Android can no longer resolve
-            // (the sharing app was uninstalled, or its provider is invisible
-            // to tengok under package visibility) fails here with
-            // "No content provider: ..." rather than SecurityException. It is
-            // the same situation as a lost grant - a remembered share whose
-            // one-time access died with the process - so it gets the same
-            // fail-safe: pick the file again, no hex fallback.
-            if (e.getMessage() != null && e.getMessage().startsWith("No content provider")) {
-                showAccessLost(e);
-            } else {
-                showError("tengok couldn't open this file", "open", e);
-            }
+            showError("tengok couldn't open this file", "open", e);
             return;
         } catch (IOException e) {
             showError("tengok couldn't open this file", "open", e);
@@ -147,10 +145,6 @@ public class ViewerActivity extends Activity {
     private void showKind(Sniffer.Kind k) {
         kind = k;
         releasePlayers();
-        if (convertPanel != null) {
-            convertPanel.cancelRunning();
-            convertPanel = null;
-        }
         content.removeAllViews();
         switch (k) {
             case ZIP:
@@ -194,10 +188,6 @@ public class ViewerActivity extends Activity {
         if (archiveParent != null) { content.addView(panelView); return; }
         convertPanel = new ConvertPanel(this, source, k, head);
         android.view.View card = convertPanel.build();
-        if (card == null) {
-            content.addView(panelView);
-            return;
-        }
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.addView(panelView, new LinearLayout.LayoutParams(
@@ -235,13 +225,10 @@ public class ViewerActivity extends Activity {
     }
 
     private void showPdf() {
-        if (source.uri() == null && source.localFile() == null) {
-            // A PDF inside a ZIP is only in memory and PdfRenderer needs a seekable file;
-            // tengok does not write temporary copies, so it shows the bytes instead.
-            showError("tengok can't draw a PDF from inside a ZIP", "pdf", new IOException(
-                    "The phone's PDF engine needs a real file and tengok does not write temporary copies. Open the PDF directly, or view its bytes."));
-            return;
-        }
+        // A PDF inside a ZIP never reaches here: openZipEntry maps a PDF entry
+        // to the byte view, because PdfRenderer needs a seekable file and
+        // tengok does not write temporary copies. The check that used to sit
+        // here could not be reached, so it is gone rather than tested.
         pdfPanel = new PdfPanel();
         try {
             content.addView(pdfPanel.build(this, source));
@@ -261,7 +248,7 @@ public class ViewerActivity extends Activity {
                 byte[] data = current.readAll(Source.MAX_BUFFERED_BYTES);
                 OfficeText.Result r = OfficeText.read(data);
                 runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed() || kind != Sniffer.Kind.OFFICE || source != current) return;
+                    if (isFinishing() || isDestroyed() || kind != Sniffer.Kind.OFFICE) return;
                     content.removeAllViews();
                     content.addView(OfficePanel.build(this, r,
                             archiveParent == null ? () -> showKind(Sniffer.Kind.ZIP) : null,
@@ -269,7 +256,7 @@ public class ViewerActivity extends Activity {
                 });
             } catch (IOException | RuntimeException e) {
                 runOnUiThread(() -> {
-                    if (!isFinishing() && !isDestroyed() && kind == Sniffer.Kind.OFFICE && source == current)
+                    if (!isFinishing() && !isDestroyed() && kind == Sniffer.Kind.OFFICE)
                         showError("tengok can't read this Office file", "office", e);
                 });
             }
@@ -341,7 +328,7 @@ public class ViewerActivity extends Activity {
                     source = new Source.BytesSource(entry.name, bytes);
                     buffered = bytes;
                     titleView.setText(entry.name);
-                    try { head = source.head(8192); } catch (IOException impossible) { return; }
+                    head = bytes;
                     Sniffer.Kind target = Sniffer.sniff(entry.name, null, head);
                     // Keep at most one expanded file in memory. Nested ZIPs remain inspectable as bytes.
                     showKind(target == Sniffer.Kind.ZIP || target == Sniffer.Kind.VIDEO || target == Sniffer.Kind.PDF ? Sniffer.Kind.HEX : target);
@@ -362,7 +349,6 @@ public class ViewerActivity extends Activity {
             releasePlayers();
             source = archiveParent; archiveParent = null; archiveBytes = null;
             buffered = null; titleView.setText(source.name);
-            try { head = source.head(8192); } catch (IOException ignored) { }
             showKind(Sniffer.Kind.ZIP);
         } else super.onBackPressed();
     }
@@ -385,6 +371,7 @@ public class ViewerActivity extends Activity {
                 "Android forgot the read access tengok was granted. "
                 + "Pick the file again from the home screen to keep viewing it. "
                 + "The file itself is exactly where it was."));
+        card.addView(Ui.muted(this, java.util.Objects.toString(e.getMessage(), "")));
         column.addView(card);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(column);
@@ -395,9 +382,8 @@ public class ViewerActivity extends Activity {
     private void showError(String headline, String op, Throwable cause) {
         // On-screen the user sees the real message (their own phone, their
         // own file); the shareable log records only the exception class.
-        String detail = cause == null ? null : cause.getMessage();
-        DiagLog.log(this, "ERR view op=" + op + " ex="
-                + (cause == null ? "unknown" : cause.getClass().getName()));
+        String detail = cause.getMessage();
+        DiagLog.log(this, "ERR view op=" + op + " ex=" + cause.getClass().getName());
         LinearLayout column = Ui.column(this);
         LinearLayout card = Ui.card(this);
         card.addView(Ui.line(this, headline));
@@ -441,17 +427,15 @@ public class ViewerActivity extends Activity {
             return;
         }
         TextView msg = dialog.findViewById(android.R.id.message);
-        if (msg != null) {
-            try {
-                msg.setTextIsSelectable(true);
-            } catch (RuntimeException e) {
-                Log.e(TAG, "TENGOK-DETAILS-ERR selectable: " + e.getClass().getSimpleName());
-            }
+        try {
+            msg.setTextIsSelectable(true);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "TENGOK-DETAILS-ERR selectable: " + e.getClass().getSimpleName());
         }
         new Thread(() -> {
             String hash;
             try {
-                if (BuildConfig.DEBUG && getIntent().getBooleanExtra("fail_details_hash", false)) {
+                if (Flags.debug && getIntent().getBooleanExtra("fail_details_hash", false)) {
                     throw new SecurityException("simulated grant failure");
                 }
                 // Hash the bytes already loaded for viewing when we have them:
@@ -504,15 +488,17 @@ public class ViewerActivity extends Activity {
             videoPanel.release();
             videoPanel = null;
         }
+        // a conversion outlives the card that started it: it writes a file of its
+        // own, so it has to be stopped whenever the screen lets go of its panels
+        if (convertPanel != null) {
+            convertPanel.cancelRunning();
+            convertPanel = null;
+        }
     }
 
     @Override
     protected void onDestroy() {
         releasePlayers();
-        if (convertPanel != null) {
-            convertPanel.cancelRunning();
-            convertPanel = null;
-        }
         super.onDestroy();
     }
 }

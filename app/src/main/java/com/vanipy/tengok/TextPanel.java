@@ -17,6 +17,9 @@ import java.nio.charset.StandardCharsets;
 
 /** Plain-text screen: UTF-8 when it really is, Latin-1 as the honest fallback. */
 public class TextPanel {
+
+    private TextPanel() {
+    }
     private static final long MAX_CHARS_BYTES = 1024 * 1024; // show at most 1 MB of text
 
     public static class Result {

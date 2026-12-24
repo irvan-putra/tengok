@@ -18,6 +18,9 @@ import java.util.Locale;
  * file at their offset, so a multi-GB file opens as fast as a tiny one.
  */
 public class HexPanel {
+
+    private HexPanel() {
+    }
     static final int PAGE = 4096;
 
     public static String formatPage(byte[] data, int len, long base) {
@@ -112,7 +115,8 @@ public class HexPanel {
                 return off;
             }
         }
-        try (InputStream in = source.open()) {
+        InputStream in = source.open();
+        try {
             long left = offset;
             while (left > 0) {
                 long skipped = in.skip(left);
@@ -125,6 +129,8 @@ public class HexPanel {
             int off = 0, r;
             while (off < buf.length && (r = in.read(buf, off, buf.length - off)) >= 0) off += r;
             return off;
+        } finally {
+            in.close();
         }
     }
 }

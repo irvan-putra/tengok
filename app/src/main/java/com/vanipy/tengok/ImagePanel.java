@@ -82,7 +82,13 @@ public class ImagePanel {
                     Drawable drawable = android.graphics.ImageDecoder.decodeDrawable(src);
                     LinearLayout card = Ui.card(ctx);
                     if (drawable instanceof android.graphics.drawable.AnimatedImageDrawable) {
-                        ((android.graphics.drawable.AnimatedImageDrawable) drawable).start();
+                        try {
+                            ((android.graphics.drawable.AnimatedImageDrawable) drawable).start();
+                        } catch (RuntimeException e) {
+                            // an animation whose native half is missing must not
+                            // take the whole screen down with it
+                            DiagLog.log(ctx, "IMG anim-start ex=" + e.getClass().getName());
+                        }
                         card.addView(Ui.muted(ctx, "animated GIF · tap and drag in other viewers is not available for animations"));
                     } else {
                         card.addView(Ui.muted(ctx, "GIF image"));

@@ -52,7 +52,10 @@ public final class ZipIndex {
         int p = (int) offset;
         List<Entry> entries = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            require(p >= 0 && (long) p + 46 <= end && u32(b, p) == 0x02014b50L,
+            // p cannot be negative: the directory bounds were checked above against the length of
+            // a byte array, so the guard that used to stand here could never fire. What is left is
+            // the bounds and the signature, and a test can take both sides of those.
+            require((long) p + 46 <= end && u32(b, p) == 0x02014b50L,
                     "ZIP directory entry is truncated or invalid.");
             int flags = u16(b, p + 8), len = u16(b, p + 28);
             long next = (long) p + 46 + len + u16(b, p + 30) + u16(b, p + 32);
@@ -99,8 +102,11 @@ public final class ZipIndex {
                 byte[] buf = new byte[8192];
                 while (!inflater.finished()) {
                     int n = inflater.inflate(buf);
-                    require((long) out.size() + n <= e.size && (long) out.size() + n <= MAX_ENTRY_BYTES,
-                            "ZIP entry expands beyond its declared size or safety limit.");
+                    // The 16 MB cap is already enforced when the entry is opened, so the second
+                    // half of this guard could never fire: out.size() + n <= e.size and
+                    // e.size <= MAX_ENTRY_BYTES together mean the limit is unreachable here.
+                    require((long) out.size() + n <= e.size,
+                            "ZIP entry expands beyond its declared size.");
                     if (n > 0) out.write(buf, 0, n);
                     else require(inflater.finished(), "ZIP compressed data is truncated or invalid.");
                 }

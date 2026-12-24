@@ -17,8 +17,80 @@ public final class TonePlayer {
     private static final int SAMPLE_RATE = 22050;
     private static final float DURATION_S = 0.9f;
 
-    private final ExecutorService pool = Executors.newSingleThreadExecutor();
+    /** One tone's path out: the phone's track, or a stand-in a test controls. */
+    interface Track {
+        void write(short[] pcm);
+
+        void play();
+
+        void stop();
+
+        void release();
+    }
+
+    /** Where a tone goes: the phone's output, or a stand-in a test controls. */
+    interface Output {
+        Track open(int bufferBytes);
+    }
+
+    private final ExecutorService pool;
+    private final Output output;
     private volatile boolean released;
+
+    public TonePlayer() {
+        this(Executors.newSingleThreadExecutor(), TonePlayer::deviceTrack);
+    }
+
+    /** A pool the caller owns: a test can run the tone on its own thread. */
+    TonePlayer(ExecutorService pool) {
+        this(pool, TonePlayer::deviceTrack);
+    }
+
+    /** Both the thread and the output are the caller's: a test drives the whole path. */
+    TonePlayer(ExecutorService pool, Output output) {
+        this.pool = pool;
+        this.output = output;
+    }
+
+    private static Track deviceTrack(int bufferBytes) {
+        return onDevice(new AudioTrack.Builder()
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build())
+                .setAudioFormat(new AudioFormat.Builder()
+                        .setSampleRate(SAMPLE_RATE)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build())
+                .setBufferSizeInBytes(bufferBytes)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build());
+    }
+
+    /**
+     * The adapter over a platform track: every call the tone makes goes to the
+     * track it was given. A phone's track is made above; a test hands in its own.
+     */
+    static Track onDevice(final AudioTrack at) {
+        return new Track() {
+            @Override public void write(short[] pcm) {
+                at.write(pcm, 0, pcm.length);
+            }
+
+            @Override public void play() {
+                at.play();
+            }
+
+            @Override public void stop() {
+                at.stop();
+            }
+
+            @Override public void release() {
+                at.release();
+            }
+        };
+    }
 
     public void strike(int pitch, int velocity) {
         if (released) return;
@@ -43,23 +115,11 @@ public final class TonePlayer {
 
     private void play(short[] pcm) {
         if (released) return;
-        AudioTrack at = null;
+        Track track = null;
         try {
-            at = new AudioTrack.Builder()
-                    .setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_GAME)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build())
-                    .setAudioFormat(new AudioFormat.Builder()
-                            .setSampleRate(SAMPLE_RATE)
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build())
-                    .setBufferSizeInBytes(pcm.length * 2)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build();
-            at.write(pcm, 0, pcm.length);
-            at.play();
+            track = output.open(pcm.length * 2);
+            track.write(pcm);
+            track.play();
             long alive = (long) (DURATION_S * 1000) + 100;
             Thread.sleep(alive);
         } catch (InterruptedException ie) {
@@ -67,9 +127,9 @@ public final class TonePlayer {
         } catch (RuntimeException ignored) {
             // a device without audio out just stays silent
         } finally {
-            if (at != null) {
-                try { at.stop(); } catch (RuntimeException ignored) { }
-                at.release();
+            if (track != null) {
+                try { track.stop(); } catch (RuntimeException ignored) { }
+                track.release();
             }
         }
     }

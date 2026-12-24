@@ -28,7 +28,7 @@ public class AudioPanel {
     private TextView clock;
     private int durationMs = 1;
 
-    private final Runnable ticker = new Runnable() {
+    final Runnable ticker = new Runnable() {
         @Override
         public void run() {
             if (released || player == null || !prepared) return;
@@ -51,7 +51,66 @@ public class AudioPanel {
         play.setOnClickListener(v -> toggle());
         card.addView(play);
         seek = new SeekBar(ctx);
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        seek.setOnSeekBarChangeListener(seekListener());
+        card.addView(seek);
+        clock = new TextView(ctx);
+        clock.setText("0:00");
+        card.addView(clock);
+        column.addView(card);
+        prepare(ctx, source);
+        ScrollView scroll = new ScrollView(ctx);
+        scroll.addView(column);
+        return scroll;
+    }
+
+    /** The player this panel drives; a test can hand in one that answers back. */
+    MediaPlayer newPlayer() {
+        return new MediaPlayer();
+    }
+
+    private void prepare(Context ctx, Source source) {
+        try {
+            player = newPlayer();
+            android.media.MediaDataSource memory = source.mediaDataSource();
+            Uri uri = source.uri();
+            File local = source.localFile();
+            if (memory != null) player.setDataSource(memory);
+            else if (uri != null) player.setDataSource(ctx, uri);
+            else if (local != null) player.setDataSource(local.getAbsolutePath());
+            else { clock.setText("this device could not play this audio"); return; }
+            player.setOnPreparedListener(preparedListener());
+            player.setOnCompletionListener(completionListener());
+            player.setOnErrorListener(errorListener());
+            player.prepareAsync();
+        } catch (Exception e) {
+            clock.setText("this device could not play this audio");
+        }
+    }
+
+    MediaPlayer.OnPreparedListener preparedListener() {
+        return mp -> {
+            prepared = true;
+            durationMs = Math.max(1, mp.getDuration());
+            seek.setMax(durationMs);
+            play.setEnabled(true);
+            clock.setText("0:00 / " + fmt(durationMs));
+        };
+    }
+
+    MediaPlayer.OnCompletionListener completionListener() {
+        return mp -> play.setText("Play");
+    }
+
+    MediaPlayer.OnErrorListener errorListener() {
+        return (mp, what, extra) -> {
+            clock.setText("this device could not play this audio");
+            play.setEnabled(false);
+            return true;
+        };
+    }
+
+    SeekBar.OnSeekBarChangeListener seekListener() {
+        return new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
                 if (fromUser && prepared && player != null) {
@@ -69,45 +128,7 @@ public class AudioPanel {
             @Override
             public void onStopTrackingTouch(SeekBar sb) {
             }
-        });
-        card.addView(seek);
-        clock = new TextView(ctx);
-        clock.setText("0:00");
-        card.addView(clock);
-        column.addView(card);
-        prepare(ctx, source);
-        ScrollView scroll = new ScrollView(ctx);
-        scroll.addView(column);
-        return scroll;
-    }
-
-    private void prepare(Context ctx, Source source) {
-        try {
-            player = new MediaPlayer();
-            android.media.MediaDataSource memory = source.mediaDataSource();
-            Uri uri = source.uri();
-            File local = source.localFile();
-            if (memory != null) player.setDataSource(memory);
-            else if (uri != null) player.setDataSource(ctx, uri);
-            else if (local != null) player.setDataSource(local.getAbsolutePath());
-            else throw new IllegalStateException("no playable source");
-            player.setOnPreparedListener(mp -> {
-                prepared = true;
-                durationMs = Math.max(1, mp.getDuration());
-                seek.setMax(durationMs);
-                play.setEnabled(true);
-                clock.setText("0:00 / " + fmt(durationMs));
-            });
-            player.setOnCompletionListener(mp -> play.setText("Play"));
-            player.setOnErrorListener((mp, what, extra) -> {
-                clock.setText("this device could not play this audio");
-                play.setEnabled(false);
-                return true;
-            });
-            player.prepareAsync();
-        } catch (Exception e) {
-            clock.setText("this device could not play this audio");
-        }
+        };
     }
 
     private void toggle() {

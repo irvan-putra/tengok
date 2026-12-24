@@ -1,0 +1,4 @@
+{
+ "why": "Lines no test can reach, kept in the count on purpose. Each entry names the contract the guard protects and why no in-app route arrives at it today. These are decisions, not exclusions: the gate still counts every one of these lines as uncovered, so the 100% target is unchanged. A fourth entry needs the same written reason. An entry whose lines are covered now fails the run as stale.",
+ "exceptions": []
+}

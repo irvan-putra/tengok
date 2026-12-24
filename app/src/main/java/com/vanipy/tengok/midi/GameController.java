@@ -73,7 +73,6 @@ public final class GameController {
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
-            if (released) return;
             tick();
             handler.postDelayed(this, 33);
         }
@@ -176,6 +175,12 @@ public final class GameController {
     }
 
     private void setupRound() {
+        if (midi.smpte) {
+            // The round cannot be played on SMPTE timing: the constructor
+            // already says so and disables the controls. Writing a backing
+            // track here would throw out of the game screen, so it stops.
+            return;
+        }
         releaseBacking();
         scoring = new GameScoring(midi, userTrack);
         gameView.setSong(midi, scoring, userTrack);
@@ -225,13 +230,11 @@ public final class GameController {
     private android.content.BroadcastReceiver chordReceiver;
 
     public void start() {
-        if (com.vanipy.tengok.BuildConfig.DEBUG && chordReceiver == null) {
+        if (com.vanipy.tengok.Flags.debug && chordReceiver == null) {
             chordReceiver = new android.content.BroadcastReceiver() {
                 @Override public void onReceive(Context c, android.content.Intent i) {
-                    if (gameView != null) {
-                        gameView.debugInjectChord(i.getIntExtra("a", -1),
-                                i.getIntExtra("b", -1));
-                    }
+                    gameView.debugInjectChord(i.getIntExtra("a", -1),
+                            i.getIntExtra("b", -1));
                 }
             };
             android.content.IntentFilter f =
@@ -247,13 +250,16 @@ public final class GameController {
     }
 
     private void togglePlay() {
+        if (released) return;
         if (finished) {
             // a done round restarts deliberately from the top on play
             setupRound();
             handler.postDelayed(this::togglePlay, 400);
             return;
         }
-        if (!prepared || backing == null) return;
+        // prepared is only true once the backing exists, so it is the state that
+        // decides whether the player can be asked for anything
+        if (!prepared) return;
         try {
             if (waiting) {
                 waiting = false;
@@ -270,9 +276,10 @@ public final class GameController {
     }
 
     private void cycleSpeed() {
+        if (released) return;
         speed = speed >= 1.0 ? 0.75 : speed >= 0.75 ? 0.5 : 1.0;
         speedButton.setText(String.format(Locale.US, "%.2gx", speed));
-        boolean wasPlaying = prepared && backing != null && backing.isPlaying();
+        boolean wasPlaying = prepared && backing.isPlaying();
         setupRound();
         if (wasPlaying) handler.postDelayed(this::togglePlay, 400);
     }
@@ -280,6 +287,21 @@ public final class GameController {
     private void toggleWait() {
         waitMode = !waitMode;
         waitButton.setText(waitMode ? "wait for me: on" : "wait for me: off");
+        if (!waitMode && waiting) {
+            // leaving wait mode releases a frozen round instead of stranding it
+            waiting = false;
+            resumeBacking();
+        }
+    }
+
+    /** Starts the music again, or leaves the round alone if the player refuses. */
+    private void resumeBacking() {
+        if (backing == null) return;
+        try {
+            backing.start();
+            playPause.setText("pause");
+        } catch (IllegalStateException ignored) {
+        }
     }
 
     private void onStrike(int pitch, long delayMs) {
@@ -301,11 +323,9 @@ public final class GameController {
         int grade = scoring.strike(pitch, now);
         gameView.showStrikeGrade(pitch, grade);
         Log.i(TAG, "TENGOK-GAME-STRIKE pitch=" + pitch + " grade=" + grade + " ms=" + (int) now);
-        if (waiting && waitMode) {
+        if (waiting) {
             waiting = false;
-            if (backing != null) {
-                try { backing.start(); } catch (IllegalStateException ignored) { }
-            }
+            resumeBacking();
         }
         updateScoreLine();
     }
@@ -328,7 +348,7 @@ public final class GameController {
 
     /** Moves the backing so the score clock reads songMs, and logs it. */
     private void seekSongMs(double songMs, String marker) {
-        if (backing == null || !prepared) return;
+        if (!prepared) return;
         int mediaMs = (int) Math.max(0, Math.round(songMs / speed));
         try {
             backing.seekTo(mediaMs);
@@ -365,7 +385,7 @@ public final class GameController {
     }
 
     private void tick() {
-        if (scoring == null) return;
+        if (released || scoring == null) return;
         double now = clockMs();
         if (!scrubbing) {
             timeline.setProgress((int) Math.min(now, timeline.getMax()));
@@ -374,7 +394,10 @@ public final class GameController {
         int next = scoring.nextPendingIndex();
         double nextMs = next < 0 ? -1 : scoring.noteStartMs(next);
         // wait mode: freeze the clock just before the next unplayed note
-        if (waitMode && !waiting && prepared && backing != null && backing.isPlaying()
+        // prepared is only ever true while the player exists (releaseBacking
+        // clears it before it clears the player), so asking about the player
+        // here would be a question with one answer
+        if (waitMode && !waiting && prepared && backing.isPlaying()
                 && nextMs >= 0 && now >= nextMs - 30) {
             waiting = true;
             frozenMs = nextMs;

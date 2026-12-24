@@ -20,4 +20,24 @@ public class MetaTest {
         Source s = new Source.BytesSource("fixture.bin", data);
         assertEquals(Meta.sha256(s), Meta.sha256(data));
     }
+
+    @Test
+    public void anAlgorithmThePlatformDoesNotHaveSaysUnavailable() throws Exception {
+        assertEquals("unavailable", Meta.sha256(
+                new java.io.ByteArrayInputStream(new byte[] {1, 2, 3}), new byte[8],
+                "NOT-A-DIGEST"));
+    }
+
+    @Test
+    public void humanSize_coversEveryUnitAndItsBoundary() {
+        assertEquals("unknown size", Meta.humanSize(-1));
+        assertEquals("0 B", Meta.humanSize(0));
+        assertEquals("1023 B", Meta.humanSize(1023));
+        assertEquals("1.0 KB", Meta.humanSize(1024));
+        assertEquals("1024.0 KB", Meta.humanSize(1024L * 1024 - 1));
+        assertEquals("1.0 MB", Meta.humanSize(1024L * 1024));
+        assertEquals("1024.0 MB", Meta.humanSize(1024L * 1024 * 1024 - 1));
+        assertEquals("1.00 GB", Meta.humanSize(1024L * 1024 * 1024));
+        assertEquals("2.50 GB", Meta.humanSize((long) (2.5 * 1024 * 1024 * 1024)));
+    }
 }

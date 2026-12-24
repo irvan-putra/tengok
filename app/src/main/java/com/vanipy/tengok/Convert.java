@@ -25,12 +25,20 @@ public final class Convert {
         public final String mime;
         public final String note;
 
-        Target(String id, String label, String ext, String mime, String note) {
+        /**
+         * True when the conversion re-encodes the file off the UI thread. The route belongs to the
+         * target rather than to a switch on the kind, so a target cannot be added without saying
+         * which way it runs.
+         */
+        public final boolean background;
+
+        Target(String id, String label, String ext, String mime, String note, boolean background) {
             this.id = id;
             this.label = label;
             this.ext = ext;
             this.mime = mime;
             this.note = note;
+            this.background = background;
         }
     }
 
@@ -40,32 +48,32 @@ public final class Convert {
             case IMAGE:
                 out.add(new Target("png", "PNG image", "png", "image/png",
                         "Lossless output encoding. Transparency kept; usually a bigger file. "
-                        + "Metadata (like EXIF) is not carried over."));
+                        + "Metadata (like EXIF) is not carried over.", true));
                 out.add(new Target("jpeg", "JPEG image", "jpg", "image/jpeg",
                         "Lossy at 92% quality: slightly smaller, fine detail softens. "
-                        + "Transparency becomes white. Metadata is not carried over."));
+                        + "Transparency becomes white. Metadata is not carried over.", true));
                 out.add(new Target("webp", "WebP image", "webp", "image/webp",
                         "Lossy at 95% quality: small with good detail. Transparency kept. "
-                        + "Metadata is not carried over."));
+                        + "Metadata is not carried over.", true));
                 break;
             case AUDIO:
                 out.add(new Target("m4a", "AAC audio (.m4a)", "m4a", "audio/mp4",
                         "Lossy re-encode with the phone's own AAC encoder: a small file "
                         + "with some fine detail discarded. Anything the source codec "
-                        + "already lost stays lost."));
+                        + "already lost stays lost.", false));
                 break;
             case VIDEO:
                 out.add(new Target("mp4", "MP4 video (H.264 + AAC)", "mp4", "video/mp4",
                         "Re-encoded with the phone's own codecs. Lossy: some fine detail "
-                        + "softens. Big files can take minutes."));
+                        + "softens. Big files can take minutes.", false));
                 break;
             case TEXT:
                 out.add(new Target("utf8", "UTF-8 text", "txt", "text/plain",
                         "Re-saved as UTF-8. Characters survive when the source encoding "
-                        + "is detected correctly."));
+                        + "is detected correctly.", true));
                 out.add(new Target("latin1", "Latin-1 text", "txt", "text/plain",
                         "Old single-byte encoding. Characters outside Latin-1 become '?' - "
-                        + "that loss cannot be undone in the result."));
+                        + "that loss cannot be undone in the result.", true));
                 break;
             default:
                 break; // MIDI and HEX offer nothing yet

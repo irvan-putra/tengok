@@ -35,10 +35,15 @@ public final class MidiKeyboard {
     private MidiOutputPort port;
 
     public MidiKeyboard(Context ctx, Listener listener) {
-        this.listener = listener;
-        this.manager = ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MIDI)
+        this(listener, ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_MIDI)
                 ? (MidiManager) ctx.getSystemService(Context.MIDI_SERVICE)
-                : null;
+                : null);
+    }
+
+    /** The manager is a parameter so a test can stand in for the system MIDI service. */
+    MidiKeyboard(Listener listener, MidiManager manager) {
+        this.listener = listener;
+        this.manager = manager;
     }
 
     public boolean available() {
@@ -62,13 +67,18 @@ public final class MidiKeyboard {
         try {
             port = d.openOutputPort(0);
             if (port != null) {
-                port.connect(new Receiver());
+                port.connect(receiver());
                 Log.i(TAG, "TENGOK-GAME-MIDI keyboard connected: " + info.getType());
             }
         } catch (RuntimeException e) {
             Log.i(TAG, "TENGOK-GAME-MIDI open failed");
             close();
         }
+    }
+
+    /** The receiver the port connects with; a test can drive it directly. */
+    MidiReceiver receiver() {
+        return new Receiver();
     }
 
     private final class Receiver extends MidiReceiver {
@@ -78,21 +88,35 @@ public final class MidiKeyboard {
 
         @Override
         public void onSend(byte[] msg, int offset, int count, long timestamp) {
-            for (int i = offset; i + 2 < offset + count; i++) {
-                int b = msg[i] & 0xFF;
-                int type = b & 0xF0;
-                if (type == 0x90 || type == 0x80) {
-                    int pitch = msg[i + 1] & 0xFF;
-                    int vel = msg[i + 2] & 0xFF;
-                    if (type == 0x90 && vel > 0) {
-                        handler.post(() -> listener.onKey(pitch, vel));
-                    }
-                    i += 2;
-                } else if (type == 0xC0 || type == 0xD0) {
-                    i += 1;
-                } else if ((b & 0x80) != 0) {
-                    i += 2; // other channel messages: 2 data bytes
+            parse(msg, offset, count, (pitch, vel) -> handler.post(() -> listener.onKey(pitch, vel)));
+        }
+    }
+
+    /** Where a key that went down goes. */
+    interface KeySink {
+        void key(int pitch, int velocity);
+    }
+
+    /**
+     * Walks one burst of MIDI bytes and reports the keys that went down.
+     * Split out from the receiver so the byte handling can be tested without
+     * a MIDI device attached.
+     */
+    static void parse(byte[] msg, int offset, int count, KeySink sink) {
+        for (int i = offset; i + 2 < offset + count; i++) {
+            int b = msg[i] & 0xFF;
+            int type = b & 0xF0;
+            if (type == 0x90 || type == 0x80) {
+                int pitch = msg[i + 1] & 0xFF;
+                int vel = msg[i + 2] & 0xFF;
+                if (type == 0x90 && vel > 0) {
+                    sink.key(pitch, vel);
                 }
+                i += 2;
+            } else if (type == 0xC0 || type == 0xD0) {
+                i += 1;
+            } else if ((b & 0x80) != 0) {
+                i += 2; // other channel messages: 2 data bytes
             }
         }
     }

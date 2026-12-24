@@ -175,4 +175,18 @@ public class KeyWindowTest {
         }
         return best;
     }
+
+    @Test
+    public void aTouchOutsideEveryKeyIsNoKey() {
+        KeyWindow kw = new KeyWindow(48, 60, W, D);
+        assertEquals(-1, kw.pitchAt(-5f, true));
+        assertEquals(-1, kw.pitchAt(kw.contentW() + 5f, false));
+    }
+
+    @Test
+    public void aRangeWiderThanTheScreenIsNotVisible() {
+        KeyWindow kw = new KeyWindow(36, 83, W, D);   // four octaves: wider than the phone
+        assertFalse("the left edge is on screen but the right one is not",
+                kw.rangeVisible(36, 83, 0f));
+    }
 }

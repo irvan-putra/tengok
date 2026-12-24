@@ -1,5 +1,6 @@
 package com.vanipy.tengok;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -88,4 +89,14 @@ public class CrashLogTest {
         assertTrue(out.contains("at com.vanipy.tengok.ViewerActivity.onCreate(ViewerActivity.java:50)"));
         assertFalse(out.contains("(exception class unreadable)"));
     }
+
+    @Test
+    public void shareable_skipsBlankLines() {
+        String out = CrashLog.shareable("tengok crash report\n\n   \njava.lang.IllegalStateException\n");
+        for (String line : out.split("\n")) {
+            assertFalse("no blank line survives", line.isEmpty());
+        }
+        assertTrue(out.contains("IllegalStateException"));
+    }
+
 }

@@ -24,9 +24,18 @@ public final class Meta {
     }
 
     private static String sha256(InputStream in, byte[] buf) throws IOException {
+        return sha256(in, buf, "SHA-256");
+    }
+
+    /**
+     * The digest algorithm is a parameter so the "no such algorithm" answer is
+     * a path a test can drive. Production always asks for SHA-256, which every
+     * JVM has; the fallback used to be a catch no test could ever reach.
+     */
+    static String sha256(InputStream in, byte[] buf, String algorithm) throws IOException {
         MessageDigest md;
         try {
-            md = MessageDigest.getInstance("SHA-256");
+            md = MessageDigest.getInstance(algorithm);
         } catch (NoSuchAlgorithmException e) {
             return "unavailable";
         }

@@ -103,23 +103,18 @@ public class ConvertPanel {
         }
         Uri dest = data.getData();
         say("Converting...");
-        switch (kind) {
-            case IMAGE:
-            case TEXT:
-                new Thread(() -> convertLocal(t, dest), "tengok-convert").start();
-                break;
-            case AUDIO:
-            case VIDEO:
-                convertWithTransformer(t, dest);
-                break;
-            default:
-                say("This file has no conversions.");
+        // The route comes from the target that asked for this destination, so there is no arm for a
+        // kind nobody has enumerated: a target cannot be created without naming its route.
+        if (t.background) {
+            new Thread(() -> convertLocal(t, dest), "tengok-convert").start();
+        } else {
+            convertWithTransformer(t, dest);
         }
     }
 
     /** Images and text convert directly into the picked destination. */
     private void convertLocal(Convert.Target t, Uri dest) {
-        try (OutputStream out = host.getContentResolver().openOutputStream(dest)) {
+        try (OutputStream out = openDestination(dest)) {
             if (out == null) throw new IOException("the destination would not open");
             if (kind == Sniffer.Kind.IMAGE) {
                 writeImage(t, out);
@@ -135,8 +130,13 @@ public class ConvertPanel {
         }
     }
 
+    /** Decodes the image to write; a test can hand in one that cannot be encoded. */
+    ImagePanel.Decoded decodeImage() throws IOException {
+        return ImagePanel.decode(source, Integer.MAX_VALUE);
+    }
+
     private void writeImage(Convert.Target t, OutputStream out) throws IOException {
-        ImagePanel.Decoded d = ImagePanel.decode(source, Integer.MAX_VALUE);
+        ImagePanel.Decoded d = decodeImage();
         Bitmap bmp = d.bitmap;
         Bitmap.CompressFormat fmt;
         int quality = 100;
@@ -160,9 +160,14 @@ public class ConvertPanel {
             default:
                 fmt = Bitmap.CompressFormat.PNG;
         }
-        if (!bmp.compress(fmt, quality, out)) {
+        if (!encode(bmp, fmt, quality, out)) {
             throw new IOException("the " + t.id + " encoder refused the image");
         }
+    }
+
+    /** Writes the bitmap in the chosen format; a test can stand in a refusal. */
+    boolean encode(Bitmap bmp, Bitmap.CompressFormat fmt, int quality, OutputStream out) {
+        return bmp.compress(fmt, quality, out);
     }
 
     /**
@@ -176,19 +181,7 @@ public class ConvertPanel {
         //noinspection ResultOfMethodCallIgnored
         tmpOut.delete();
         transformer = new Transformer.Builder(host)
-                .addListener(new Transformer.Listener() {
-                    @Override
-                    public void onCompleted(Composition composition, ExportResult result) {
-                        copyTmpTo(t, dest);
-                    }
-
-                    @Override
-                    public void onError(Composition composition, ExportResult result,
-                                        ExportException exception) {
-                        cleanupTmp();
-                        done("Could not convert: " + exception.getMessage());
-                    }
-                })
+                .addListener(exportListener(t, dest, tmpOut))
                 .build();
         Uri in = source.uri() != null ? source.uri() : Uri.fromFile(source.localFile());
         transformer.start(new EditedMediaItem.Builder(MediaItem.fromUri(in)).build(),
@@ -196,21 +189,43 @@ public class ConvertPanel {
         pollProgress();
     }
 
+    /** What a finished or failed export does; a test can drive both callbacks. */
+    Transformer.Listener exportListener(Convert.Target t, Uri dest, File out) {
+        return new Transformer.Listener() {
+            @Override
+            public void onCompleted(Composition composition, ExportResult result) {
+                copyTmpTo(out, t, dest);
+            }
+
+            @Override
+            public void onError(Composition composition, ExportResult result,
+                                ExportException exception) {
+                cleanupTmp();
+                done("Could not convert: " + exception.getMessage());
+            }
+        };
+    }
+
     private final ProgressHolder progressHolder = new ProgressHolder();
 
-    private void pollProgress() {
+    void pollProgress() {
         if (transformer == null) return;
-        int state = transformer.getProgress(progressHolder);
-        if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
-            say("Converting... " + progressHolder.progress + "%");
-        }
+        reportProgress(transformer.getProgress(progressHolder), progressHolder.progress);
         handler.postDelayed(this::pollProgress, 500);
     }
 
-    private void copyTmpTo(Convert.Target t, Uri dest) {
+    /** Says how far the export has got, when the engine has a figure to give. */
+    void reportProgress(int state, int percent) {
+        if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+            say("Converting... " + percent + "%");
+        }
+    }
+
+    /** Copies a finished export out to the picked destination. */
+    void copyTmpTo(File tmp, Convert.Target t, Uri dest) {
         new Thread(() -> {
-            try (InputStream in = new FileInputStream(tmpOut);
-                 OutputStream out = host.getContentResolver().openOutputStream(dest)) {
+            try (InputStream in = new FileInputStream(tmp);
+                 OutputStream out = openDestination(dest)) {
                 if (out == null) throw new IOException("the destination would not open");
                 byte[] buf = new byte[64 * 1024];
                 int r;
@@ -240,6 +255,11 @@ public class ConvertPanel {
             tmpOut.delete();
             tmpOut = null;
         }
+    }
+
+    /** Opens the picked destination for writing; a test can stand in a stream or none. */
+    OutputStream openDestination(Uri dest) throws java.io.FileNotFoundException {
+        return host.getContentResolver().openOutputStream(dest);
     }
 
     private void say(String s) {

@@ -17,6 +17,9 @@ import java.util.TreeSet;
  */
 public final class MidiWriter {
 
+    private MidiWriter() {
+    }
+
     private static final class Ev {
         final long tick;
         final int order; // channel events first, then note-offs, then note-ons

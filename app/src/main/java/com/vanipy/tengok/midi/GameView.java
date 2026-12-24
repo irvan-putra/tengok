@@ -41,6 +41,36 @@ public final class GameView extends View {
             0xFFD84848, 0xFF3FA8A0, 0xFFC45BA8, 0xFF8A8F3D,
             0xFF6E7FD8, 0xFF4D9E4D, 0xFFB87333, 0xFF7A5CD0,
             0xFFD05858, 0xFF2F9E8E, 0xFFB84FA0, 0xFF999933};
+    /** The camera the board is frozen on, as {x, white width}: for tests. */
+    float[] frozenCamera() {
+        return new float[]{viewportX, planWhiteW};
+    }
+
+    /**
+     * Brings a frozen camera back onto the plan: snaps when it is already
+     * there, glides back when it is not. Split out from updateCamera so both
+     * sides can be driven from a test, which is the only way either side gets
+     * proved - in a real run the camera lands on one side or the other by
+     * timing. Returns true when it snapped.
+     */
+    boolean settleDivergedCamera(float pvx, float pw, long nowWall) {
+        float dvx = Math.abs(pvx - viewportX);
+        float dw = Math.abs(pw - planWhiteW);
+        if (dvx < 1f && dw < 0.5f) {
+            viewportX = pvx;
+            planWhiteW = pw;
+            camDiverged = false;
+            return true;
+        }
+        camResync = true;
+        rsFromVx = viewportX;
+        rsFromW = planWhiteW;
+        rsStartWallMs = nowWall;
+        rsDurMs = Math.max(CameraPlan.GLIDE_MIN_MS, 1.5 * dvx
+                / (getWidth() * CameraPlan.GLIDE_PEAK_SCREENS_PER_SEC) * 1000.0);
+        return false;
+    }
+
     /** A manual drag holds the board still for this long before the plan resumes. */
     private static final long MANUAL_HOLD_MS = 2500;
     /** A press held this long without turning into a pan strikes in place, so
@@ -124,6 +154,10 @@ public final class GameView extends View {
     private final ArrayList<float[]> sparks = new ArrayList<>();
     private final Random sparkRng = new Random();
     private final int touchSlop;
+    /** Wall clock for the camera's manual hold and blend back. Package-private
+     *  so a test can drive both without waiting in real time; negative means
+     *  the real clock. */
+    long wallMsOverride = -1;
 
     private int keysLoggedW = -1;
     private int keysLoggedH = -1;
@@ -211,7 +245,7 @@ public final class GameView extends View {
 
     /** Builds the camera plan once the width is known and snaps onto it. */
     private void ensurePlan() {
-        if (cameraPlan != null || getWidth() == 0 || scoring == null) return;
+        if (cameraPlan != null || scoring == null) return;
         float density = getResources().getDisplayMetrics().density;
         float def = new KeyWindow(loPitch, hiPitch, getWidth(), density).whiteW;
         cameraPlan = new CameraPlan(notes, loPitch, hiPitch, getWidth(), def);
@@ -243,8 +277,7 @@ public final class GameView extends View {
     private void updateCamera() {
         if (getWidth() == 0 || scoring == null) return;
         ensurePlan();
-        if (cameraPlan == null) return;
-        if (SystemClock.uptimeMillis() < manualHoldUntil || !fingers.isEmpty()) {
+        if (wallMs() < manualHoldUntil || !fingers.isEmpty()) {
             camDiverged = true;
             camResync = false;
             return;
@@ -253,8 +286,8 @@ public final class GameView extends View {
         float pvx = camOut[0];
         float pw = camOut[1];
         if (camResync) {
-            double u = rsDurMs <= 0 ? 1.0
-                    : Math.min(1.0, (SystemClock.uptimeMillis() - rsStartWallMs) / rsDurMs);
+            // rsDurMs is a glide length, never below GLIDE_MIN_MS
+            double u = Math.min(1.0, (wallMs() - rsStartWallMs) / rsDurMs);
             float e = (float) (u * u * (3.0 - 2.0 * u));
             viewportX = rsFromVx + (pvx - rsFromVx) * e;
             planWhiteW = rsFromW + (pw - rsFromW) * e;
@@ -265,24 +298,15 @@ public final class GameView extends View {
             return;
         }
         if (camDiverged) {
-            float dvx = Math.abs(pvx - viewportX);
-            float dw = Math.abs(pw - planWhiteW);
-            if (dvx < 1f && dw < 0.5f) {
-                viewportX = pvx;
-                planWhiteW = pw;
-                camDiverged = false;
-                return;
-            }
-            camResync = true;
-            rsFromVx = viewportX;
-            rsFromW = planWhiteW;
-            rsStartWallMs = SystemClock.uptimeMillis();
-            rsDurMs = Math.max(CameraPlan.GLIDE_MIN_MS, 1.5 * dvx
-                    / (getWidth() * CameraPlan.GLIDE_PEAK_SCREENS_PER_SEC) * 1000.0);
+            settleDivergedCamera(pvx, pw, wallMs());
             return;
         }
         viewportX = pvx;
         planWhiteW = pw;
+    }
+
+    private long wallMs() {
+        return wallMsOverride >= 0 ? wallMsOverride : SystemClock.uptimeMillis();
     }
 
     /** Keyboard strip height, always derived from the current laid-out height. */
@@ -350,7 +374,8 @@ public final class GameView extends View {
         // timeline shows the round as it stands.
         for (int i = 0; i < notes.size(); i++) {
             MidiFile.Note n = notes.get(i);
-            int state = scoring != null ? scoring.stateOf(i) : GameScoring.PENDING;
+            // notes only exist once a song with its scoring was set
+            int state = scoring.stateOf(i);
             double y1 = hitY - (n.startSec * 1000.0 - nowMs) / 1000.0 * pxPerSec;
             double y0 = hitY - (n.endSec * 1000.0 - nowMs) / 1000.0 * pxPerSec;
             if (y1 < 0 || y0 > hitY) continue;
@@ -472,31 +497,45 @@ public final class GameView extends View {
 
         int[] loc = new int[2];
         getLocationOnScreen(loc);
-        if (w > 0 && (w != keysLoggedW || h != keysLoggedH
-                || loc[0] != keysLoggedX || loc[1] != keysLoggedY
-                || (int) viewportX != keysLoggedVx)) {
-            keysLoggedW = w;
-            keysLoggedH = h;
-            keysLoggedX = loc[0];
-            keysLoggedY = loc[1];
-            keysLoggedVx = (int) viewportX;
-            StringBuilder sb = new StringBuilder("TENGOK-GAME-KEYS");
-            for (int p = loPitch; p <= hiPitch; p++) {
-                RectF kr = keyRect(p);
-                sb.append(' ').append(p).append(':')
-                        .append((int) (loc[0] + kr.left)).append(',')
-                        .append((int) (loc[0] + kr.right)).append(',')
-                        .append((int) (loc[1] + (kr.top + kr.bottom) / 2));
-            }
-            sb.append(" | w=").append(w).append(" h=").append(h)
-                    .append(" loc=").append(loc[0]).append(',').append(loc[1])
-                    .append(" kb=").append(keyboardH())
-                    .append(" lo=").append(loPitch).append(" hi=").append(hiPitch)
-                    .append(" vx=").append((int) viewportX)
-                    .append(" kwd=").append((int) (kw.whiteW
-                            / getResources().getDisplayMetrics().density));
-            Log.i(TAG, sb.toString());
+        if (keysDigestChanged(w, h, loc[0], loc[1])) {
+            logKeys(w, h, loc[0], loc[1], kw.whiteW);
         }
+    }
+
+    /**
+     * Whether the key log is stale for this size, screen position and pan.
+     * The screen position is passed in rather than read here so the check can
+     * be driven from a test, where a view never moves on screen.
+     */
+    boolean keysDigestChanged(int w, int h, int locX, int locY) {
+        return w > 0 && (w != keysLoggedW || h != keysLoggedH
+                || locX != keysLoggedX || locY != keysLoggedY
+                || (int) viewportX != keysLoggedVx);
+    }
+
+    /** Writes the key log for this size, screen position, pan and key width. */
+    void logKeys(int w, int h, int locX, int locY, float whiteW) {
+        keysLoggedW = w;
+        keysLoggedH = h;
+        keysLoggedX = locX;
+        keysLoggedY = locY;
+        keysLoggedVx = (int) viewportX;
+        StringBuilder sb = new StringBuilder("TENGOK-GAME-KEYS");
+        for (int p = loPitch; p <= hiPitch; p++) {
+            RectF kr = keyRect(p);
+            sb.append(' ').append(p).append(':')
+                    .append((int) (locX + kr.left)).append(',')
+                    .append((int) (locX + kr.right)).append(',')
+                    .append((int) (locY + (kr.top + kr.bottom) / 2));
+        }
+        sb.append(" | w=").append(w).append(" h=").append(h)
+                .append(" loc=").append(locX).append(',').append(locY)
+                .append(" kb=").append(keyboardH())
+                .append(" lo=").append(loPitch).append(" hi=").append(hiPitch)
+                .append(" vx=").append((int) viewportX)
+                .append(" kwd=").append((int) (whiteW
+                        / getResources().getDisplayMetrics().density));
+        Log.i(TAG, sb.toString());
     }
 
     @Override
@@ -514,8 +553,8 @@ public final class GameView extends View {
                 fingers.put(e.getPointerId(idx), f);
                 if (y < getHeight() - keyboardH()) {
                     // the lane itself: only meaningful while a skip is on offer
-                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN
-                            && gapHintSec > 0 && skipListener != null) {
+                    // this block only runs for ACTION_DOWN
+                    if (gapHintSec > 0 && skipListener != null) {
                         skipListener.onSkip();
                     }
                 } else {
@@ -554,7 +593,7 @@ public final class GameView extends View {
                     if (f.panning) {
                         viewportX = kw.clampViewport(viewportX - (x - f.lastX));
                         f.lastX = x;
-                        manualHoldUntil = SystemClock.uptimeMillis() + MANUAL_HOLD_MS;
+                        manualHoldUntil = wallMs() + MANUAL_HOLD_MS;
                         invalidate();
                     }
                 }
@@ -653,7 +692,9 @@ public final class GameView extends View {
     /** Grace elapsed with the finger still down and no pan: strike now, so a
      *  held key judges and sparks during the hold, not only at release. */
     private void strikeGraceNow(Finger f) {
-        if (f.struck || f.panning || f.candidatePitch < 0) return;
+        // the grace is cancelled when a pan starts, so a finger that pans never
+        // gets here; a finger whose tap a vertical drag cancelled does
+        if (f.candidatePitch < 0) return;
         f.struck = true;
         strike(f.candidatePitch, SystemClock.uptimeMillis() - f.downEventMs);
     }
@@ -669,7 +710,7 @@ public final class GameView extends View {
      *  hardware input; it exists because the CI emulator image accepts no
      *  kernel-level multitouch injection. No-op in release builds. */
     public void debugInjectChord(int pitchA, int pitchB) {
-        if (!com.vanipy.tengok.BuildConfig.DEBUG) return;
+        if (!com.vanipy.tengok.Flags.debug) return;
         if (pitchA < 0 || pitchB < 0 || pitchA == pitchB) return;
         RectF ra = keyRect(pitchA), rb = keyRect(pitchB);
         if (ra.right < 0 || ra.left > getWidth() || rb.right < 0 || rb.left > getWidth()) {

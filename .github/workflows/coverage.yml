@@ -1,0 +1,54 @@
+name: coverage gate
+
+# The JVM unit-test coverage gate: every measure at 100% and never below the
+# numbers recorded in the baseline. No exclusions, no ignore list. The script
+# exits non-zero on any drop and on any measure below 100.
+on:
+  push:
+    branches: [main, coverage-jvm-ratchet]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.m2/repository
+          key: robolectric-${{ runner.os }}-${{ hashFiles('app/build.gradle', 'build.gradle', 'settings.gradle', 'gradle.properties') }}
+      # Two shards, then one report over both exec files. The suite has grown
+      # past what a single run comfortably carries, and a shard is a fixed half
+      # of the test classes by name, so the split is stable rather than
+      # whatever the runner happens to order. The report task reads
+      # build/jacoco-parts/*.exec, which is what the shards write.
+      - name: Unit tests (shard 1 of 2)
+        run: ./gradlew --no-daemon :app:testDebugUnitTest -Pshard=1
+      - name: Unit tests (shard 2 of 2)
+        run: ./gradlew --no-daemon :app:testDebugUnitTest -Pshard=2
+      - name: Coverage gate
+        run: |
+          ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
+          python3 tools/coverage-ratchet.py
+      # The report goes up whether the gate passed or not: the numbers a
+      # runner measures have differed from a local run by a branch, and
+      # without the file there is nothing to compare.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: jacoco-report
+          path: |
+            app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
+            tools/coverage-baseline.json
+          retention-days: 7
