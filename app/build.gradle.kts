@@ -136,6 +136,25 @@ val appClasses = files(
 
 tasks.register<JacocoReport>("jacocoTestReport") {
     dependsOn("testDebugUnitTest")
+    // A killed test run leaves a zero-byte exec behind, and merging it silently produces a report
+    // that looks measured but is not: it simply carries no hits for the classes it was meant to
+    // cover. Refuse to build the report rather than hand back that number.
+    doFirst {
+        val parts = fileTree(layout.buildDirectory) {
+            include(
+                "outputs/unit_test_code_coverage/debugUnitTest/**/*.exec",
+                "jacoco/testDebugUnitTest.exec",
+                "jacoco-parts/*.exec"
+            )
+        }.files
+        require(parts.isNotEmpty()) { "No coverage exec data found: run the tests first." }
+        val empty = parts.filter { it.length() == 0L }
+        require(empty.isEmpty()) {
+            "Refusing to build a coverage report from empty exec data: " +
+                empty.joinToString(", ") { it.name } +
+                ". A killed run leaves a zero-byte exec; delete it and run the tests again."
+        }
+    }
     classDirectories.setFrom(appClasses)
     sourceDirectories.setFrom(files("src/main/java"))
     executionData.setFrom(fileTree(layout.buildDirectory) {

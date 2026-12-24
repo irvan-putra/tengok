@@ -16,6 +16,10 @@ slice is current: if you changed one test class, re-running just that class and 
 report gives the right numbers for that class, but the total is then nine old slices plus one new
 one. Say so when you quote it, and run the whole suite before quoting the total.
 
+The report task refuses to run at all when any exec file in that set is zero bytes. A killed test
+run leaves one behind, and merging it silently produces a report that looks measured but carries no
+hits for the classes it was meant to cover.
+
 `--update` rewrites the baseline, and it refuses while any measure is short of 100%: the record
 only ever says what the whole suite actually reached.
 
