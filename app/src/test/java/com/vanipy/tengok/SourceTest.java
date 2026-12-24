@@ -265,4 +265,48 @@ public class SourceTest {
         assertEquals("1", s.name);
         assertEquals(-1, s.size);
     }
+
+    @Test public void aProviderThatAnswersWithNoCursorFallsBack() {
+        Uri uri = Uri.parse("content://silent/doc/2");
+        android.content.ContentProvider provider = new android.content.ContentProvider() {
+            @Override public boolean onCreate() { return true; }
+            @Override public android.database.Cursor query(Uri u, String[] projection, String selection,
+                    String[] args, String sort) { return null; }
+            @Override public String getType(Uri u) { return "application/octet-stream"; }
+            @Override public Uri insert(Uri u, android.content.ContentValues values) { return null; }
+            @Override public int delete(Uri u, String selection, String[] args) { return 0; }
+            @Override public int update(Uri u, android.content.ContentValues values, String selection,
+                    String[] args) { return 0; }
+        };
+        android.content.pm.ProviderInfo info = new android.content.pm.ProviderInfo();
+        info.authority = "silent";
+        provider.attachInfo(ctx, info);
+        Shadows.shadowOf(ctx.getContentResolver()).registerProviderInternal("silent", provider);
+        Source s = new Source.UriSource(ctx, uri);
+        assertEquals("2", s.name);
+        assertEquals(-1, s.size);
+    }
+
+    @Test public void aQueryThatAnswersWithNoCursorFallsBack() {
+        Uri uri = Uri.parse("content://nothing/at/all");
+        assertNull("nothing is registered for this authority",
+                ctx.getContentResolver().query(uri, null, null, null, null));
+        Source s = Source.forUri(ctx, uri);
+        assertEquals("all", s.name);
+        assertEquals(-1, s.size);
+    }
+
+    @Test public void aCursorThatFailsAndWillNotCloseFallsBack() {
+        Uri uri = Uri.parse("content://docs/broken/cursor");
+        RoboCursor c = new RoboCursor() {
+            @Override public String getString(int column) { throw new IllegalStateException("bad value"); }
+            @Override public void close() { throw new IllegalStateException("bad close"); }
+        };
+        c.setColumnNames(java.util.Arrays.asList(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE));
+        c.setResults(new Object[][]{{"broken", 12}});
+        Shadows.shadowOf(ctx.getContentResolver()).setCursor(uri, c);
+        Source s = Source.forUri(ctx, uri);
+        assertEquals("cursor", s.name);
+        assertEquals(-1, s.size);
+    }
 }

@@ -484,4 +484,33 @@ public class MidiFileTest {
         assertEquals(48, m.tracks.get(0).minPitch);
         assertEquals(60, m.tracks.get(0).maxPitch);
     }
+
+    @Test public void notesLeftRingingAreClosedAtTheEndOfTheTrack() throws Exception {
+        byte[] body = cat(
+                b(0x00, 0x90, 60, 64), b(0x00, 0x90, 64, 64), b(0x00, 0x90, 67, 64),
+                b(0x00, 0x90, 62, 64), b(0x00, 0x90, 65, 64), b(0x00, 0x90, 59, 64),
+                b(0x00, 0x90, 72, 64), b(0x00, 0x90, 61, 64),
+                b(0x60, 0xFF, 0x2F, 0x00));
+        MidiFile m = MidiFile.parse(midi(0, 480, body));
+        assertEquals("every note-on without a note-off is still a note", 8, m.notes.size());
+        assertEquals(59, m.tracks.get(0).minPitch);
+        assertEquals(72, m.tracks.get(0).maxPitch);
+        for (MidiFile.Note n : m.notes) {
+            assertEquals("a note left ringing ends with the track", 96, n.endTick);
+        }
+    }
+
+    @Test public void aTempoAtTheVeryStartReplacesTheDefaultAndTheLastOneWins() throws Exception {
+        byte[] body = cat(
+                b(0x00, 0xFF, 0x51, 0x03, 0x07, 0xA1, 0x20),              // 500000 us at tick 0
+                b(0x00, 0xFF, 0x51, 0x03, 0x0F, 0x42, 0x40),              // 1000000 us, also tick 0
+                b(0x83, 0x60, 0xFF, 0x51, 0x03, 0x03, 0xD0, 0x90),        // 250000 us at tick 480
+                b(0x00, 0xFF, 0x2F, 0x00));
+        MidiFile m = MidiFile.parse(midi(0, 480, body));
+        assertEquals(2, m.tempos.size());
+        assertEquals(0, m.tempos.get(0).tick);
+        assertEquals("the later tempo at the same tick is the one that counts",
+                1000000, m.tempos.get(0).usPerQuarter);
+        assertEquals(480, m.tempos.get(1).tick);
+    }
 }

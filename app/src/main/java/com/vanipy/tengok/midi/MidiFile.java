@@ -300,7 +300,7 @@ public final class MidiFile {
         tempos.clear();
         tempos.add(new TempoChange(0, 500000));
         for (TempoChange t : sorted) {
-            if (t.tick == 0 && tempos.size() == 1) {
+            if (t.tick == 0) {
                 tempos.set(0, t);
             } else {
                 tempos.add(t);
