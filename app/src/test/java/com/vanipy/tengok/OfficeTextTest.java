@@ -541,4 +541,17 @@ public class OfficeTextTest {
                 "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
         assertTrue(r.sections.get(0).text.contains("7"));
     }
+
+    @Test public void textOutsideACellValueOrRunIsIgnored() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><t>loose</t><si><t>Name</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1'>junk<v>7</v></c><c r='B1' t='s'><v>0</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("7\tName\n", r.sections.get(0).text);
+    }
 }
