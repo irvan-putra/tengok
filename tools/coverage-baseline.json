@@ -1,7 +1,7 @@
 {
  "totals": {
   "instructions": 30362,
-  "branches": 2739,
+  "branches": 2740,
   "functions": 643,
   "lines": 4888
  },
@@ -68,7 +68,7 @@
    "com/vanipy/tengok/SafeXml.java": 16,
    "com/vanipy/tengok/Sniffer.java": 293,
    "com/vanipy/tengok/Source.java": 38,
-   "com/vanipy/tengok/SvgModel.java": 473,
+   "com/vanipy/tengok/SvgModel.java": 474,
    "com/vanipy/tengok/SvgPanel.java": 43,
    "com/vanipy/tengok/TextPanel.java": 6,
    "com/vanipy/tengok/VideoPanel.java": 54,

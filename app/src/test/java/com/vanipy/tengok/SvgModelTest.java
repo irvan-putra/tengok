@@ -199,4 +199,17 @@ public class SvgModelTest {
         assertNotNull(m);
         assertTrue("the paint is noted as flattened", m.skipped.size() >= 1);
     }
+
+    @Test public void aColourWithNoClosingParenAndATransformWithOneNumberBothRead() throws Exception {
+        SvgModel m = parse("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>"
+                + "<rect x='0' y='0' width='5' height='5' fill='rgb(1,2,3'/>"
+                + "<rect x='0' y='0' width='5' height='5' fill='rgb'/>"
+                + "<rect x='0' y='0' width='5' height='5' transform='translate(5)'/>"
+                + "<rect x='0' y='0' width='5' height='5' transform='scale(2)'/>"
+                + "<rect x='0' y='0' width='5' height='5' transform='translate(1 2) scale(3 4)'/>"
+                + "<rect x='0' y='0' width='5' height='5' transform='rotate(45)'/>"
+                + "</svg>");
+        assertNotNull(m);
+        assertEquals("every rect is drawn", 6, m.items.size());
+    }
 }
