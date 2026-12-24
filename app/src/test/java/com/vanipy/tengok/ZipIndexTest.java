@@ -309,7 +309,14 @@ public class ZipIndexTest {
         // The directory claims four compressed bytes; the deflate stream needs more, so inflate
         // runs out of input and returns nothing while the stream is not finished.
         for (int i = 0; i < b.length - 4; i++) {
-            if (b[i] == 80 && b[i + 1] == 75 && b[i + 2] == 1 && b[i + 3] == 2) { p16(b, i + 20, 4); break; }
+            if (b[i] == 80 && b[i + 1] == 75 && b[i + 2] == 1 && b[i + 3] == 2) {
+                // One byte short of the real stream: inflate consumes everything it was given,
+                // decodes nothing more, and the stream is not finished.
+                int packed = (b[i + 20] & 255) | ((b[i + 21] & 255) << 8)
+                        | ((b[i + 22] & 255) << 16) | ((b[i + 23] & 255) << 24);
+                p32(b, i + 20, packed - 9);
+                break;
+            }
         }
         try { ZipIndex.open(b, 0); fail("a truncated stream must be refused"); }
         catch (IOException expected) { assertNotNull(expected.getMessage()); }
