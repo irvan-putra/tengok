@@ -39,3 +39,11 @@ so inflate returns nothing with the stream finished, the arm completes, and the 
 
 So when a line refuses to move, ask which of the two paths through it a test could complete,
 rather than writing a fifth fixture for the path that throws.
+
+The same rule explains a line that a test plainly executes and the report still shows as missed.
+A statement like `return ctx.getContentResolver().openFileDescriptor(uri, "r");` or
+`player.setDataSource(path);` sits at the end of its block, so its probe is placed after the call.
+When the framework call throws - an unregistered provider, a media player that refuses a data
+source in a test - the probe never runs and the line reads as unexecuted even though the call was
+made. Source line 164 and AudioPanel line 77 are both this. The fix is a fixture that lets the
+call succeed, not another test that makes it fail.
