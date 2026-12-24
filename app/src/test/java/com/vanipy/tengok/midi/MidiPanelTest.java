@@ -783,7 +783,7 @@ public class MidiPanelTest {
                 org.robolectric.shadows.util.DataSource.toDataSource(s.mediaDataSource()),
                 new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(95_000, 0));
         MidiPanel panel = new MidiPanel(ctx, s, song(1, false));
-        settle(50);
+        settle(500);
         layOut(panel.view());
         find(panel.view(), Button.class, "Play").performClick();
         settle(100);
