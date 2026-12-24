@@ -397,4 +397,25 @@ public class SvgModelBranchesTest {
         SvgModel.PathBuilder built = SvgModel.parsePath(b.toString());
         assertEquals(SvgModel.MAX_PATH_OPS, built.opCount());
     }
+
+    @Test public void theScannerTakesEverySeparatorEverySignAndAnExponent() {
+        assertArrayEquals(new float[]{1, 2, 3}, SvgModel.numbers("1\t2\n3"), 0f);
+        assertArrayEquals(new float[]{1, 2}, SvgModel.numbers("\r1 2"), 0f);
+        assertArrayEquals(new float[]{1, 2}, SvgModel.numbers("+1 +2"), 0f);
+        assertArrayEquals(new float[]{1000, 0.001f}, SvgModel.numbers("1e+3 1e-3"), 0f);
+        assertArrayEquals("a number too large to hold reads as zero", new float[]{0}, SvgModel.numbers("1e999"), 0f);
+    }
+
+    @Test public void aCornerRadiusOfZeroFallsBackToASquareCorner() throws Exception {
+        SvgModel m = parse(wrap("<rect x='1' y='1' width='8' height='8' rx='2' ry='0'/>"));
+        assertEquals(1, m.items.size());
+        m = parse(wrap("<ellipse cx='5' cy='5' rx='2' ry='0'/>"));
+        assertEquals(0, m.items.size());
+    }
+
+    @Test public void aPaintServerOnTheStrokeAloneIsNamed() throws Exception {
+        SvgModel m = parse(wrap("<rect x='1' y='1' width='8' height='8' stroke='url(#g)' fill='none'/>"));
+        assertEquals(1, m.items.size());
+        assertTrue(m.skipped.toString(), m.skipped.contains("gradient and pattern paints (drawn flat gray)"));
+    }
 }
