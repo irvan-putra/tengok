@@ -1,0 +1,35 @@
+# Coverage
+
+The gate is `tools/coverage-ratchet.py` over the JaCoCo report at
+`app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml`. It requires 100% of
+instructions, branches, functions and lines, with no exclusions and no ignore list, and it
+refuses to let any file fall below the figure recorded in `tools/coverage-baseline.json`.
+
+```sh
+./gradlew :app:testDebugUnitTest :app:jacocoTestReport   # the whole suite, then the report
+python3 tools/coverage-ratchet.py                        # the gate
+```
+
+The report task merges `app/build/jacoco/testDebugUnitTest.exec` with `app/build/jacoco-parts/*.exec`,
+so a sharded run (`-Pshard=N`) still produces one report. That merge is only sound when every
+slice is current: if you changed one test class, re-running just that class and regenerating the
+report gives the right numbers for that class, but the total is then nine old slices plus one new
+one. Say so when you quote it, and run the whole suite before quoting the total.
+
+`--update` rewrites the baseline, and it refuses while any measure is short of 100%: the record
+only ever says what the whole suite actually reached.
+
+## The probe rule that costs a day
+
+A block whose every execution ends in a throw is never credited. JaCoCo puts a block's probe at
+the end of the block, so a guard that only ever throws leaves its line at zero no matter how many
+tests throw into it, and no fixture fixes that.
+
+The way through is the other path: make the same block complete at least once. `ZipIndex` line
+111 is the worked example. The arm `else require(inflater.finished(), "ZIP compressed data is
+truncated or invalid.")` could only throw, and cutting a deflate stream short by one byte, nine
+bytes or half all left it uncovered. An entry with no content carries a final empty deflate block,
+so inflate returns nothing with the stream finished, the arm completes, and the line is credited.
+
+So when a line refuses to move, ask which of the two paths through it a test could complete,
+rather than writing a fifth fixture for the path that throws.
