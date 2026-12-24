@@ -483,4 +483,10 @@ public class SvgModelBranchesTest {
         assertEquals(7f, SvgModel.length("nan", 7f), 0f);
         assertEquals(96f, SvgModel.length("1in", 0f), 0f);
     }
+
+    @Test public void aNumberListStopsAtItsLimit() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 200_005; i++) sb.append("1 ");
+        assertEquals(200_001, SvgModel.numbers(sb.toString()).length);
+    }
 }
