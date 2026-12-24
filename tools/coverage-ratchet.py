@@ -8,17 +8,38 @@ list. The suite does not reach it yet, so the gate is red until it does: it reco
 refuses to let any file drop below it while the remaining work closes the gap.
 
 The ratchet is what makes the 100% rule survive the next change. Every file's covered count is
-recorded, and a run fails when any file covers fewer than its record or covers nothing at all.
+recorded, and a run fails when any file covers fewer than its record or covers nothing at all -
+except where a fall is the arithmetic of deleting unreachable code, which the next section pins
+down.
 Coverage can only go up, and the end state stays 1.0 rather than a lower bar someone picked once.
 
 Per file, not only the total: a total alone lets a new file at zero hide behind a file that
 improved. Each source file is checked against its own recorded figure, so a new file starts at its
 real number (and fails if that number is zero) instead of disappearing into an average.
 
+A file that shrank is not a file that regressed
+-----------------------------------------------
+Deleting code that no test could reach takes covered instructions with it: the file's covered count
+falls while nothing about the project gets worse. Counting that as a regression would make the
+ratchet refuse the very deletion the 100% rule asks for. So the record keeps each file's total
+beside its covered count, and a fall is forgiven only when both of these hold:
+
+  * the file's total did not grow, and
+  * the file's missed count (total minus covered) did not rise.
+
+A file whose total is missing from the record keeps the strict reading, because nothing can then
+tell a deletion from a loss. Everything else stays as it was: no file may be excluded, a file at
+zero still fails, the four measures are still all required, and a rise in missed instructions or
+branches still fails the gate even when the covered count went up. The rule is one line of
+arithmetic on purpose; `tools/test_coverage_ratchet.py` fails if a baseline is ever accepted while a
+file's missed count went up.
+
 Raising the baseline
 --------------------
-`--update` rewrites the baseline from the report it just read. It only ever raises a figure: a run
-that comes in lower is a regression, and recording it would be the same as lowering the gate.
+`--update` rewrites the baseline from the report it just read. It only ever raises a figure, and
+it re-records each file's total alongside its covered count so the shrank-or-regressed test above
+can be made. A run that comes in lower is a regression, and recording it would be the same as
+lowering the gate.
 `--force` exists for the one legitimate case - a source file was deleted or renamed and its entry
 has to go - and it is meant to be used by hand, with the deletion in the same commit.
 `--print-baseline` writes nothing and prints the JSON, for the run that has to hand the numbers
@@ -114,6 +135,7 @@ def read_report(path):
     native = []
     uncovered = {}
     covered = {label: {} for _, label in MEASURES}
+    file_totals = {label: {} for _, label in MEASURES}
     totals = {label: (0, 0) for _, label in MEASURES}
     seen = set()
     for pkg in root.iter("package"):
@@ -149,6 +171,7 @@ def read_report(path):
                 # file at zero. Only a file that has them and covers none is.
                 if sum(counts[kind]) > 0:
                     covered[label][key] = counts[kind][1]
+                    file_totals[label][key] = sum(counts[kind])
     # The totals are the sum of the files this repository writes, not the report's own totals: the
     # report's include the inlined library bodies skipped above, and a gate at 100% of a number that
     # includes code nobody here wrote could never be met honestly.
@@ -167,16 +190,26 @@ def read_report(path):
                         missed += int(c.get("missed") or 0)
                         reached += int(c.get("covered") or 0)
         totals[label] = (missed, reached)
-    return covered, totals, seen, skipped, native, uncovered
+    return covered, totals, file_totals, seen, skipped, native, uncovered
 
 
-def baseline_json(covered, totals):
+def baseline_json(covered, totals, file_totals):
+    """The record: covered and total per file, so a file that shrank can be told from one that lost
+    coverage. A file whose code was deleted has fewer covered instructions and fewer instructions,
+    and that is not a regression; a file that lost coverage kept its total."""
     return (
         json.dumps(
             {
                 "totals": {label: totals[label][1] for _, label in MEASURES},
                 "files": {
-                    label: dict(sorted(covered[label].items())) for _, label in MEASURES
+                    label: {
+                        name: {
+                            "covered": value,
+                            "total": file_totals[label].get(name, value),
+                        }
+                        for name, value in sorted(covered[label].items())
+                    }
+                    for _, label in MEASURES
                 },
             },
             indent=1,
@@ -224,27 +257,50 @@ def shortfalls(totals):
     return out
 
 
-def compare(now, now_total, record, recorded_total, label):
-    """What fell below its record, and what rose without the record following."""
+def compare(now, now_total, record, recorded_total, label, totals_now=None):
+    """What fell below its record, and what rose without the record following.
+
+    A file may cover fewer instructions than its record and still be fine: deleting code that could
+    not run takes covered instructions with it, and that is not a regression. What makes it a
+    regression is missed code going up. So a fall is forgiven only when the file's total is in the
+    record and its missed count did not rise; a file whose total is not recorded keeps the strict
+    reading, because nothing here can tell the two cases apart.
+    """
     fell = []
     behind = []
+    totals_now = totals_now or {}
     for name in sorted(now):
         value = now[name]
-        recorded = record.get(name)
+        raw = record.get(name)
+        if isinstance(raw, dict):
+            recorded_covered = raw.get("covered")
+            entry_total = raw.get("total")
+        else:
+            recorded_covered = raw
+            entry_total = None
         if value == 0:
             fell.append(f"{name}: 0 covered {label}")
-        elif recorded is not None and value < recorded:
-            fell.append(f"{name}: {recorded} -> {value} covered {label}")
+        elif recorded_covered is not None and value < recorded_covered:
+            now_total_file = totals_now.get(name)
+            shrank = (
+                entry_total is not None
+                and now_total_file is not None
+                and now_total_file <= entry_total
+                and (now_total_file - value) <= (entry_total - recorded_covered)
+            )
+            if not shrank:
+                fell.append(f"{name}: {recorded_covered} -> {value} covered {label}")
     if now_total < recorded_total:
         fell.append(f"total: {recorded_total} -> {now_total} covered {label}")
 
     for name in sorted(now):
         value = now[name]
-        recorded = record.get(name)
-        if recorded is None:
+        raw = record.get(name)
+        was = raw.get("covered") if isinstance(raw, dict) else raw
+        if raw is None:
             behind.append(f"{name}: not in the baseline ({value} covered {label})")
-        elif value > recorded:
-            behind.append(f"{name}: {recorded} -> {value} covered {label}")
+        elif was is not None and value > was:
+            behind.append(f"{name}: {was} -> {value} covered {label}")
     if now_total > recorded_total:
         behind.append(f"total: {recorded_total} -> {now_total} covered {label}")
     return fell, behind
@@ -264,7 +320,7 @@ def main():
             f"no merged report at {args.report}: the device step produced nothing to check"
         )
         return 1
-    covered, totals, seen, skipped, native, uncovered = read_report(args.report)
+    covered, totals, file_totals, seen, skipped, native, uncovered = read_report(args.report)
     if native:
         print(
             "covered on a device, not in a JVM test: " + ", ".join(sorted(native))
@@ -282,7 +338,7 @@ def main():
         return 1
 
     if args.print_baseline:
-        sys.stdout.write(baseline_json(covered, totals))
+        sys.stdout.write(baseline_json(covered, totals, file_totals))
         return 0
 
     if args.update:
@@ -309,6 +365,7 @@ def main():
                 old_files.get(label, {}),
                 old_totals[label],
                 label,
+                file_totals[label],
             )
             fell += measure_fell
         gone = [n for n in old_files.get("lines", {}) if n not in covered["lines"]]
@@ -334,7 +391,7 @@ def main():
             )
             return 1
         with open(args.baseline, "w") as fh:
-            fh.write(baseline_json(covered, totals))
+            fh.write(baseline_json(covered, totals, file_totals))
         print(
             "baseline written: "
             + ", ".join(
@@ -370,6 +427,7 @@ def main():
             base_files.get(label, {}),
             base_totals[label],
             label,
+            file_totals[label],
         )
         fell += measure_fell
         behind += measure_behind

@@ -7,170 +7,644 @@
  },
  "files": {
   "instructions": {
-   "com/vanipy/tengok/AudioPanel.java": 405,
-   "com/vanipy/tengok/Convert.java": 154,
-   "com/vanipy/tengok/ConvertPanel.java": 679,
-   "com/vanipy/tengok/CrashLog.java": 358,
-   "com/vanipy/tengok/DiagLog.java": 220,
-   "com/vanipy/tengok/ExplorerActivity.java": 873,
-   "com/vanipy/tengok/FixtureActivity.java": 1772,
-   "com/vanipy/tengok/FixtureProvider.java": 77,
-   "com/vanipy/tengok/Flags.java": 3,
-   "com/vanipy/tengok/HexPanel.java": 473,
-   "com/vanipy/tengok/ImagePanel.java": 546,
-   "com/vanipy/tengok/MainActivity.java": 1030,
-   "com/vanipy/tengok/Meta.java": 154,
-   "com/vanipy/tengok/OfficePanel.java": 160,
-   "com/vanipy/tengok/OfficeText.java": 1443,
-   "com/vanipy/tengok/PdfPanel.java": 656,
-   "com/vanipy/tengok/Recents.java": 289,
-   "com/vanipy/tengok/SafeXml.java": 144,
-   "com/vanipy/tengok/Sniffer.java": 899,
-   "com/vanipy/tengok/Source.java": 386,
-   "com/vanipy/tengok/SvgModel.java": 5047,
-   "com/vanipy/tengok/SvgPanel.java": 719,
-   "com/vanipy/tengok/TextPanel.java": 156,
-   "com/vanipy/tengok/Ui.java": 170,
-   "com/vanipy/tengok/VideoPanel.java": 728,
-   "com/vanipy/tengok/ViewerActivity.java": 1570,
-   "com/vanipy/tengok/ZipIndex.java": 688,
-   "com/vanipy/tengok/midi/CameraPlan.java": 648,
-   "com/vanipy/tengok/midi/GameController.java": 1492,
-   "com/vanipy/tengok/midi/GameRank.java": 45,
-   "com/vanipy/tengok/midi/GameScoring.java": 492,
-   "com/vanipy/tengok/midi/GameView.java": 2570,
-   "com/vanipy/tengok/midi/GmNames.java": 602,
-   "com/vanipy/tengok/midi/KeyWindow.java": 343,
-   "com/vanipy/tengok/midi/MidiFile.java": 1428,
-   "com/vanipy/tengok/midi/MidiKeyboard.java": 232,
-   "com/vanipy/tengok/midi/MidiPanel.java": 1413,
-   "com/vanipy/tengok/midi/MidiWriter.java": 579,
-   "com/vanipy/tengok/midi/PianoRollView.java": 507,
-   "com/vanipy/tengok/midi/TonePlayer.java": 212
+   "com/vanipy/tengok/AudioPanel.java": {
+    "covered": 405,
+    "total": 411
+   },
+   "com/vanipy/tengok/Convert.java": {
+    "covered": 154,
+    "total": 154
+   },
+   "com/vanipy/tengok/ConvertPanel.java": {
+    "covered": 679,
+    "total": 679
+   },
+   "com/vanipy/tengok/CrashLog.java": {
+    "covered": 358,
+    "total": 358
+   },
+   "com/vanipy/tengok/DiagLog.java": {
+    "covered": 220,
+    "total": 220
+   },
+   "com/vanipy/tengok/ExplorerActivity.java": {
+    "covered": 873,
+    "total": 873
+   },
+   "com/vanipy/tengok/FixtureActivity.java": {
+    "covered": 1772,
+    "total": 1772
+   },
+   "com/vanipy/tengok/FixtureProvider.java": {
+    "covered": 77,
+    "total": 77
+   },
+   "com/vanipy/tengok/Flags.java": {
+    "covered": 3,
+    "total": 3
+   },
+   "com/vanipy/tengok/HexPanel.java": {
+    "covered": 473,
+    "total": 473
+   },
+   "com/vanipy/tengok/ImagePanel.java": {
+    "covered": 546,
+    "total": 546
+   },
+   "com/vanipy/tengok/MainActivity.java": {
+    "covered": 1030,
+    "total": 1030
+   },
+   "com/vanipy/tengok/Meta.java": {
+    "covered": 154,
+    "total": 154
+   },
+   "com/vanipy/tengok/OfficePanel.java": {
+    "covered": 160,
+    "total": 160
+   },
+   "com/vanipy/tengok/OfficeText.java": {
+    "covered": 1443,
+    "total": 1450
+   },
+   "com/vanipy/tengok/PdfPanel.java": {
+    "covered": 656,
+    "total": 656
+   },
+   "com/vanipy/tengok/Recents.java": {
+    "covered": 289,
+    "total": 289
+   },
+   "com/vanipy/tengok/SafeXml.java": {
+    "covered": 144,
+    "total": 144
+   },
+   "com/vanipy/tengok/Sniffer.java": {
+    "covered": 899,
+    "total": 899
+   },
+   "com/vanipy/tengok/Source.java": {
+    "covered": 386,
+    "total": 396
+   },
+   "com/vanipy/tengok/SvgModel.java": {
+    "covered": 5047,
+    "total": 5058
+   },
+   "com/vanipy/tengok/SvgPanel.java": {
+    "covered": 719,
+    "total": 719
+   },
+   "com/vanipy/tengok/TextPanel.java": {
+    "covered": 156,
+    "total": 156
+   },
+   "com/vanipy/tengok/Ui.java": {
+    "covered": 170,
+    "total": 170
+   },
+   "com/vanipy/tengok/VideoPanel.java": {
+    "covered": 728,
+    "total": 728
+   },
+   "com/vanipy/tengok/ViewerActivity.java": {
+    "covered": 1570,
+    "total": 1570
+   },
+   "com/vanipy/tengok/ZipIndex.java": {
+    "covered": 688,
+    "total": 692
+   },
+   "com/vanipy/tengok/midi/CameraPlan.java": {
+    "covered": 648,
+    "total": 648
+   },
+   "com/vanipy/tengok/midi/GameController.java": {
+    "covered": 1492,
+    "total": 1492
+   },
+   "com/vanipy/tengok/midi/GameRank.java": {
+    "covered": 45,
+    "total": 45
+   },
+   "com/vanipy/tengok/midi/GameScoring.java": {
+    "covered": 492,
+    "total": 492
+   },
+   "com/vanipy/tengok/midi/GameView.java": {
+    "covered": 2570,
+    "total": 2570
+   },
+   "com/vanipy/tengok/midi/GmNames.java": {
+    "covered": 602,
+    "total": 602
+   },
+   "com/vanipy/tengok/midi/KeyWindow.java": {
+    "covered": 343,
+    "total": 343
+   },
+   "com/vanipy/tengok/midi/MidiFile.java": {
+    "covered": 1428,
+    "total": 1428
+   },
+   "com/vanipy/tengok/midi/MidiKeyboard.java": {
+    "covered": 232,
+    "total": 252
+   },
+   "com/vanipy/tengok/midi/MidiPanel.java": {
+    "covered": 1413,
+    "total": 1422
+   },
+   "com/vanipy/tengok/midi/MidiWriter.java": {
+    "covered": 579,
+    "total": 579
+   },
+   "com/vanipy/tengok/midi/PianoRollView.java": {
+    "covered": 507,
+    "total": 507
+   },
+   "com/vanipy/tengok/midi/TonePlayer.java": {
+    "covered": 212,
+    "total": 212
+   }
   },
   "branches": {
-   "com/vanipy/tengok/AudioPanel.java": 22,
-   "com/vanipy/tengok/Convert.java": 13,
-   "com/vanipy/tengok/ConvertPanel.java": 53,
-   "com/vanipy/tengok/CrashLog.java": 38,
-   "com/vanipy/tengok/DiagLog.java": 20,
-   "com/vanipy/tengok/ExplorerActivity.java": 64,
-   "com/vanipy/tengok/FixtureActivity.java": 42,
-   "com/vanipy/tengok/FixtureProvider.java": 14,
-   "com/vanipy/tengok/HexPanel.java": 42,
-   "com/vanipy/tengok/ImagePanel.java": 46,
-   "com/vanipy/tengok/MainActivity.java": 54,
-   "com/vanipy/tengok/Meta.java": 12,
-   "com/vanipy/tengok/OfficePanel.java": 12,
-   "com/vanipy/tengok/OfficeText.java": 208,
-   "com/vanipy/tengok/PdfPanel.java": 32,
-   "com/vanipy/tengok/Recents.java": 28,
-   "com/vanipy/tengok/SafeXml.java": 16,
-   "com/vanipy/tengok/Sniffer.java": 293,
-   "com/vanipy/tengok/Source.java": 38,
-   "com/vanipy/tengok/SvgModel.java": 474,
-   "com/vanipy/tengok/SvgPanel.java": 43,
-   "com/vanipy/tengok/TextPanel.java": 6,
-   "com/vanipy/tengok/VideoPanel.java": 54,
-   "com/vanipy/tengok/ViewerActivity.java": 126,
-   "com/vanipy/tengok/ZipIndex.java": 95,
-   "com/vanipy/tengok/midi/CameraPlan.java": 42,
-   "com/vanipy/tengok/midi/GameController.java": 136,
-   "com/vanipy/tengok/midi/GameRank.java": 12,
-   "com/vanipy/tengok/midi/GameScoring.java": 74,
-   "com/vanipy/tengok/midi/GameView.java": 227,
-   "com/vanipy/tengok/midi/GmNames.java": 8,
-   "com/vanipy/tengok/midi/KeyWindow.java": 40,
-   "com/vanipy/tengok/midi/MidiFile.java": 148,
-   "com/vanipy/tengok/midi/MidiKeyboard.java": 33,
-   "com/vanipy/tengok/midi/MidiPanel.java": 115,
-   "com/vanipy/tengok/midi/MidiWriter.java": 30,
-   "com/vanipy/tengok/midi/PianoRollView.java": 22,
-   "com/vanipy/tengok/midi/TonePlayer.java": 8
+   "com/vanipy/tengok/AudioPanel.java": {
+    "covered": 22,
+    "total": 28
+   },
+   "com/vanipy/tengok/Convert.java": {
+    "covered": 13,
+    "total": 13
+   },
+   "com/vanipy/tengok/ConvertPanel.java": {
+    "covered": 53,
+    "total": 53
+   },
+   "com/vanipy/tengok/CrashLog.java": {
+    "covered": 38,
+    "total": 38
+   },
+   "com/vanipy/tengok/DiagLog.java": {
+    "covered": 20,
+    "total": 20
+   },
+   "com/vanipy/tengok/ExplorerActivity.java": {
+    "covered": 64,
+    "total": 64
+   },
+   "com/vanipy/tengok/FixtureActivity.java": {
+    "covered": 42,
+    "total": 42
+   },
+   "com/vanipy/tengok/FixtureProvider.java": {
+    "covered": 14,
+    "total": 14
+   },
+   "com/vanipy/tengok/HexPanel.java": {
+    "covered": 42,
+    "total": 42
+   },
+   "com/vanipy/tengok/ImagePanel.java": {
+    "covered": 46,
+    "total": 46
+   },
+   "com/vanipy/tengok/MainActivity.java": {
+    "covered": 54,
+    "total": 54
+   },
+   "com/vanipy/tengok/Meta.java": {
+    "covered": 12,
+    "total": 12
+   },
+   "com/vanipy/tengok/OfficePanel.java": {
+    "covered": 12,
+    "total": 12
+   },
+   "com/vanipy/tengok/OfficeText.java": {
+    "covered": 208,
+    "total": 224
+   },
+   "com/vanipy/tengok/PdfPanel.java": {
+    "covered": 32,
+    "total": 32
+   },
+   "com/vanipy/tengok/Recents.java": {
+    "covered": 28,
+    "total": 28
+   },
+   "com/vanipy/tengok/SafeXml.java": {
+    "covered": 16,
+    "total": 16
+   },
+   "com/vanipy/tengok/Sniffer.java": {
+    "covered": 293,
+    "total": 293
+   },
+   "com/vanipy/tengok/Source.java": {
+    "covered": 38,
+    "total": 45
+   },
+   "com/vanipy/tengok/SvgModel.java": {
+    "covered": 474,
+    "total": 498
+   },
+   "com/vanipy/tengok/SvgPanel.java": {
+    "covered": 43,
+    "total": 43
+   },
+   "com/vanipy/tengok/TextPanel.java": {
+    "covered": 6,
+    "total": 6
+   },
+   "com/vanipy/tengok/VideoPanel.java": {
+    "covered": 54,
+    "total": 54
+   },
+   "com/vanipy/tengok/ViewerActivity.java": {
+    "covered": 126,
+    "total": 126
+   },
+   "com/vanipy/tengok/ZipIndex.java": {
+    "covered": 95,
+    "total": 96
+   },
+   "com/vanipy/tengok/midi/CameraPlan.java": {
+    "covered": 42,
+    "total": 42
+   },
+   "com/vanipy/tengok/midi/GameController.java": {
+    "covered": 136,
+    "total": 136
+   },
+   "com/vanipy/tengok/midi/GameRank.java": {
+    "covered": 12,
+    "total": 12
+   },
+   "com/vanipy/tengok/midi/GameScoring.java": {
+    "covered": 74,
+    "total": 74
+   },
+   "com/vanipy/tengok/midi/GameView.java": {
+    "covered": 227,
+    "total": 227
+   },
+   "com/vanipy/tengok/midi/GmNames.java": {
+    "covered": 8,
+    "total": 8
+   },
+   "com/vanipy/tengok/midi/KeyWindow.java": {
+    "covered": 40,
+    "total": 40
+   },
+   "com/vanipy/tengok/midi/MidiFile.java": {
+    "covered": 148,
+    "total": 152
+   },
+   "com/vanipy/tengok/midi/MidiKeyboard.java": {
+    "covered": 33,
+    "total": 36
+   },
+   "com/vanipy/tengok/midi/MidiPanel.java": {
+    "covered": 115,
+    "total": 126
+   },
+   "com/vanipy/tengok/midi/MidiWriter.java": {
+    "covered": 30,
+    "total": 30
+   },
+   "com/vanipy/tengok/midi/PianoRollView.java": {
+    "covered": 22,
+    "total": 22
+   },
+   "com/vanipy/tengok/midi/TonePlayer.java": {
+    "covered": 8,
+    "total": 8
+   }
   },
   "functions": {
-   "com/vanipy/tengok/AudioPanel.java": 22,
-   "com/vanipy/tengok/Convert.java": 4,
-   "com/vanipy/tengok/ConvertPanel.java": 25,
-   "com/vanipy/tengok/CrashLog.java": 9,
-   "com/vanipy/tengok/DiagLog.java": 12,
-   "com/vanipy/tengok/ExplorerActivity.java": 16,
-   "com/vanipy/tengok/FixtureActivity.java": 28,
-   "com/vanipy/tengok/FixtureProvider.java": 8,
-   "com/vanipy/tengok/Flags.java": 1,
-   "com/vanipy/tengok/HexPanel.java": 6,
-   "com/vanipy/tengok/ImagePanel.java": 14,
-   "com/vanipy/tengok/MainActivity.java": 21,
-   "com/vanipy/tengok/Meta.java": 5,
-   "com/vanipy/tengok/OfficePanel.java": 3,
-   "com/vanipy/tengok/OfficeText.java": 39,
-   "com/vanipy/tengok/PdfPanel.java": 16,
-   "com/vanipy/tengok/Recents.java": 11,
-   "com/vanipy/tengok/SafeXml.java": 6,
-   "com/vanipy/tengok/Sniffer.java": 9,
-   "com/vanipy/tengok/Source.java": 25,
-   "com/vanipy/tengok/SvgModel.java": 46,
-   "com/vanipy/tengok/SvgPanel.java": 7,
-   "com/vanipy/tengok/TextPanel.java": 4,
-   "com/vanipy/tengok/Ui.java": 7,
-   "com/vanipy/tengok/VideoPanel.java": 21,
-   "com/vanipy/tengok/ViewerActivity.java": 36,
-   "com/vanipy/tengok/ZipIndex.java": 7,
-   "com/vanipy/tengok/midi/CameraPlan.java": 13,
-   "com/vanipy/tengok/midi/GameController.java": 36,
-   "com/vanipy/tengok/midi/GameRank.java": 2,
-   "com/vanipy/tengok/midi/GameScoring.java": 24,
-   "com/vanipy/tengok/midi/GameView.java": 40,
-   "com/vanipy/tengok/midi/GmNames.java": 3,
-   "com/vanipy/tengok/midi/KeyWindow.java": 18,
-   "com/vanipy/tengok/midi/MidiFile.java": 26,
-   "com/vanipy/tengok/midi/MidiKeyboard.java": 13,
-   "com/vanipy/tengok/midi/MidiPanel.java": 31,
-   "com/vanipy/tengok/midi/MidiWriter.java": 7,
-   "com/vanipy/tengok/midi/PianoRollView.java": 7,
-   "com/vanipy/tengok/midi/TonePlayer.java": 15
+   "com/vanipy/tengok/AudioPanel.java": {
+    "covered": 22,
+    "total": 22
+   },
+   "com/vanipy/tengok/Convert.java": {
+    "covered": 4,
+    "total": 4
+   },
+   "com/vanipy/tengok/ConvertPanel.java": {
+    "covered": 25,
+    "total": 25
+   },
+   "com/vanipy/tengok/CrashLog.java": {
+    "covered": 9,
+    "total": 9
+   },
+   "com/vanipy/tengok/DiagLog.java": {
+    "covered": 12,
+    "total": 12
+   },
+   "com/vanipy/tengok/ExplorerActivity.java": {
+    "covered": 16,
+    "total": 16
+   },
+   "com/vanipy/tengok/FixtureActivity.java": {
+    "covered": 28,
+    "total": 28
+   },
+   "com/vanipy/tengok/FixtureProvider.java": {
+    "covered": 8,
+    "total": 8
+   },
+   "com/vanipy/tengok/Flags.java": {
+    "covered": 1,
+    "total": 1
+   },
+   "com/vanipy/tengok/HexPanel.java": {
+    "covered": 6,
+    "total": 6
+   },
+   "com/vanipy/tengok/ImagePanel.java": {
+    "covered": 14,
+    "total": 14
+   },
+   "com/vanipy/tengok/MainActivity.java": {
+    "covered": 21,
+    "total": 21
+   },
+   "com/vanipy/tengok/Meta.java": {
+    "covered": 5,
+    "total": 5
+   },
+   "com/vanipy/tengok/OfficePanel.java": {
+    "covered": 3,
+    "total": 3
+   },
+   "com/vanipy/tengok/OfficeText.java": {
+    "covered": 39,
+    "total": 39
+   },
+   "com/vanipy/tengok/PdfPanel.java": {
+    "covered": 16,
+    "total": 16
+   },
+   "com/vanipy/tengok/Recents.java": {
+    "covered": 11,
+    "total": 11
+   },
+   "com/vanipy/tengok/SafeXml.java": {
+    "covered": 6,
+    "total": 6
+   },
+   "com/vanipy/tengok/Sniffer.java": {
+    "covered": 9,
+    "total": 9
+   },
+   "com/vanipy/tengok/Source.java": {
+    "covered": 25,
+    "total": 26
+   },
+   "com/vanipy/tengok/SvgModel.java": {
+    "covered": 46,
+    "total": 46
+   },
+   "com/vanipy/tengok/SvgPanel.java": {
+    "covered": 7,
+    "total": 7
+   },
+   "com/vanipy/tengok/TextPanel.java": {
+    "covered": 4,
+    "total": 4
+   },
+   "com/vanipy/tengok/Ui.java": {
+    "covered": 7,
+    "total": 7
+   },
+   "com/vanipy/tengok/VideoPanel.java": {
+    "covered": 21,
+    "total": 21
+   },
+   "com/vanipy/tengok/ViewerActivity.java": {
+    "covered": 36,
+    "total": 36
+   },
+   "com/vanipy/tengok/ZipIndex.java": {
+    "covered": 7,
+    "total": 7
+   },
+   "com/vanipy/tengok/midi/CameraPlan.java": {
+    "covered": 13,
+    "total": 13
+   },
+   "com/vanipy/tengok/midi/GameController.java": {
+    "covered": 36,
+    "total": 36
+   },
+   "com/vanipy/tengok/midi/GameRank.java": {
+    "covered": 2,
+    "total": 2
+   },
+   "com/vanipy/tengok/midi/GameScoring.java": {
+    "covered": 24,
+    "total": 24
+   },
+   "com/vanipy/tengok/midi/GameView.java": {
+    "covered": 40,
+    "total": 40
+   },
+   "com/vanipy/tengok/midi/GmNames.java": {
+    "covered": 3,
+    "total": 3
+   },
+   "com/vanipy/tengok/midi/KeyWindow.java": {
+    "covered": 18,
+    "total": 18
+   },
+   "com/vanipy/tengok/midi/MidiFile.java": {
+    "covered": 26,
+    "total": 26
+   },
+   "com/vanipy/tengok/midi/MidiKeyboard.java": {
+    "covered": 13,
+    "total": 13
+   },
+   "com/vanipy/tengok/midi/MidiPanel.java": {
+    "covered": 31,
+    "total": 31
+   },
+   "com/vanipy/tengok/midi/MidiWriter.java": {
+    "covered": 7,
+    "total": 7
+   },
+   "com/vanipy/tengok/midi/PianoRollView.java": {
+    "covered": 7,
+    "total": 7
+   },
+   "com/vanipy/tengok/midi/TonePlayer.java": {
+    "covered": 15,
+    "total": 15
+   }
   },
   "lines": {
-   "com/vanipy/tengok/AudioPanel.java": 90,
-   "com/vanipy/tengok/Convert.java": 28,
-   "com/vanipy/tengok/ConvertPanel.java": 133,
-   "com/vanipy/tengok/CrashLog.java": 68,
-   "com/vanipy/tengok/DiagLog.java": 53,
-   "com/vanipy/tengok/ExplorerActivity.java": 172,
-   "com/vanipy/tengok/FixtureActivity.java": 285,
-   "com/vanipy/tengok/FixtureProvider.java": 20,
-   "com/vanipy/tengok/Flags.java": 1,
-   "com/vanipy/tengok/HexPanel.java": 84,
-   "com/vanipy/tengok/ImagePanel.java": 105,
-   "com/vanipy/tengok/MainActivity.java": 229,
-   "com/vanipy/tengok/Meta.java": 19,
-   "com/vanipy/tengok/OfficePanel.java": 33,
-   "com/vanipy/tengok/OfficeText.java": 239,
-   "com/vanipy/tengok/PdfPanel.java": 136,
-   "com/vanipy/tengok/Recents.java": 52,
-   "com/vanipy/tengok/SafeXml.java": 31,
-   "com/vanipy/tengok/Sniffer.java": 90,
-   "com/vanipy/tengok/Source.java": 85,
-   "com/vanipy/tengok/SvgModel.java": 519,
-   "com/vanipy/tengok/SvgPanel.java": 123,
-   "com/vanipy/tengok/TextPanel.java": 34,
-   "com/vanipy/tengok/Ui.java": 36,
-   "com/vanipy/tengok/VideoPanel.java": 136,
-   "com/vanipy/tengok/ViewerActivity.java": 338,
-   "com/vanipy/tengok/ZipIndex.java": 74,
-   "com/vanipy/tengok/midi/CameraPlan.java": 103,
-   "com/vanipy/tengok/midi/GameController.java": 272,
-   "com/vanipy/tengok/midi/GameRank.java": 9,
-   "com/vanipy/tengok/midi/GameScoring.java": 87,
-   "com/vanipy/tengok/midi/GameView.java": 409,
-   "com/vanipy/tengok/midi/GmNames.java": 6,
-   "com/vanipy/tengok/midi/KeyWindow.java": 50,
-   "com/vanipy/tengok/midi/MidiFile.java": 243,
-   "com/vanipy/tengok/midi/MidiKeyboard.java": 52,
-   "com/vanipy/tengok/midi/MidiPanel.java": 246,
-   "com/vanipy/tengok/midi/MidiWriter.java": 62,
-   "com/vanipy/tengok/midi/PianoRollView.java": 74,
-   "com/vanipy/tengok/midi/TonePlayer.java": 62
+   "com/vanipy/tengok/AudioPanel.java": {
+    "covered": 90,
+    "total": 91
+   },
+   "com/vanipy/tengok/Convert.java": {
+    "covered": 28,
+    "total": 28
+   },
+   "com/vanipy/tengok/ConvertPanel.java": {
+    "covered": 133,
+    "total": 133
+   },
+   "com/vanipy/tengok/CrashLog.java": {
+    "covered": 68,
+    "total": 68
+   },
+   "com/vanipy/tengok/DiagLog.java": {
+    "covered": 53,
+    "total": 53
+   },
+   "com/vanipy/tengok/ExplorerActivity.java": {
+    "covered": 172,
+    "total": 172
+   },
+   "com/vanipy/tengok/FixtureActivity.java": {
+    "covered": 285,
+    "total": 285
+   },
+   "com/vanipy/tengok/FixtureProvider.java": {
+    "covered": 20,
+    "total": 20
+   },
+   "com/vanipy/tengok/Flags.java": {
+    "covered": 1,
+    "total": 1
+   },
+   "com/vanipy/tengok/HexPanel.java": {
+    "covered": 84,
+    "total": 84
+   },
+   "com/vanipy/tengok/ImagePanel.java": {
+    "covered": 105,
+    "total": 105
+   },
+   "com/vanipy/tengok/MainActivity.java": {
+    "covered": 229,
+    "total": 229
+   },
+   "com/vanipy/tengok/Meta.java": {
+    "covered": 19,
+    "total": 19
+   },
+   "com/vanipy/tengok/OfficePanel.java": {
+    "covered": 33,
+    "total": 33
+   },
+   "com/vanipy/tengok/OfficeText.java": {
+    "covered": 239,
+    "total": 239
+   },
+   "com/vanipy/tengok/PdfPanel.java": {
+    "covered": 136,
+    "total": 136
+   },
+   "com/vanipy/tengok/Recents.java": {
+    "covered": 52,
+    "total": 52
+   },
+   "com/vanipy/tengok/SafeXml.java": {
+    "covered": 31,
+    "total": 31
+   },
+   "com/vanipy/tengok/Sniffer.java": {
+    "covered": 90,
+    "total": 90
+   },
+   "com/vanipy/tengok/Source.java": {
+    "covered": 85,
+    "total": 86
+   },
+   "com/vanipy/tengok/SvgModel.java": {
+    "covered": 519,
+    "total": 522
+   },
+   "com/vanipy/tengok/SvgPanel.java": {
+    "covered": 123,
+    "total": 123
+   },
+   "com/vanipy/tengok/TextPanel.java": {
+    "covered": 34,
+    "total": 34
+   },
+   "com/vanipy/tengok/Ui.java": {
+    "covered": 36,
+    "total": 36
+   },
+   "com/vanipy/tengok/VideoPanel.java": {
+    "covered": 136,
+    "total": 136
+   },
+   "com/vanipy/tengok/ViewerActivity.java": {
+    "covered": 338,
+    "total": 338
+   },
+   "com/vanipy/tengok/ZipIndex.java": {
+    "covered": 74,
+    "total": 75
+   },
+   "com/vanipy/tengok/midi/CameraPlan.java": {
+    "covered": 103,
+    "total": 103
+   },
+   "com/vanipy/tengok/midi/GameController.java": {
+    "covered": 272,
+    "total": 272
+   },
+   "com/vanipy/tengok/midi/GameRank.java": {
+    "covered": 9,
+    "total": 9
+   },
+   "com/vanipy/tengok/midi/GameScoring.java": {
+    "covered": 87,
+    "total": 87
+   },
+   "com/vanipy/tengok/midi/GameView.java": {
+    "covered": 409,
+    "total": 409
+   },
+   "com/vanipy/tengok/midi/GmNames.java": {
+    "covered": 6,
+    "total": 6
+   },
+   "com/vanipy/tengok/midi/KeyWindow.java": {
+    "covered": 50,
+    "total": 50
+   },
+   "com/vanipy/tengok/midi/MidiFile.java": {
+    "covered": 243,
+    "total": 243
+   },
+   "com/vanipy/tengok/midi/MidiKeyboard.java": {
+    "covered": 52,
+    "total": 55
+   },
+   "com/vanipy/tengok/midi/MidiPanel.java": {
+    "covered": 246,
+    "total": 248
+   },
+   "com/vanipy/tengok/midi/MidiWriter.java": {
+    "covered": 62,
+    "total": 62
+   },
+   "com/vanipy/tengok/midi/PianoRollView.java": {
+    "covered": 74,
+    "total": 74
+   },
+   "com/vanipy/tengok/midi/TonePlayer.java": {
+    "covered": 62,
+    "total": 62
+   }
   }
  }
 }
