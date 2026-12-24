@@ -244,6 +244,8 @@ public class OfficeTextTest {
         assertEquals(9, OfficeText.column("", 9));
         assertEquals(9, OfficeText.column("1", 9));
         assertEquals(0, OfficeText.column("A", 9));
+        assertEquals("a character between the letter ranges stops the run", 0, OfficeText.column("a{1", 9));
+        assertEquals("a lowercase run reads the same as an uppercase one", 27, OfficeText.column("AB7", 9));
     }
 
     @Test public void pathsWithDotSegmentsResolve() {
@@ -566,5 +568,33 @@ public class OfficeTextTest {
                 "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst.toString(),
                 "xl/worksheets/sheet1.xml", sheet));
         assertEquals("0", r.sections.get(0).text.trim());
+    }
+
+    @Test public void aRelationshipWithoutAnIdOrATargetIsIgnored() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships>"
+                + "<Relationship Target='worksheets/sheet1.xml'/>"
+                + "<Relationship Id='rId9'/>"
+                + "<Relationship Id='rId1' Target='worksheets/sheet1.xml'/>"
+                + "</Relationships>";
+        String sheet = "<worksheet><sheetData><row r='1'><c r='A1'><v>3</v></c></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("3", r.sections.get(0).text.trim());
+    }
+
+    @Test public void aRunSplitByAnEntityStopsAtTheCapOnItsSecondChunk() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        StringBuilder first = new StringBuilder();
+        for (int i = 0; first.length() < 5200; i++) first.append((char) ('a' + (i % 26)));
+        String sst = "<sst><si><t>" + first + "&amp;tail</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1'><v>" + first + "&amp;tail</v></c>"
+                + "<c r='B1' t='s'><v>0</v></c></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertTrue(r.sections.get(0).text.length() > 0);
     }
 }
