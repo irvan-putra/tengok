@@ -152,4 +152,27 @@ public class SvgModelTest {
         assertTrue(SvgModel.parsePath("M0 0 L10 0 Z").opCount() >= 2);
         assertTrue(SvgModel.parsePath("M0 0 L10 0 \u0000").opCount() >= 2);
     }
+
+    @Test public void aPathThatStopsInTheMiddleOfACommandDrawsNothingMore() {
+        String[] truncated = {
+                "M0 0 M",              // a move with no numbers
+                "M0 0 C1 2 3",         // a cubic missing half its numbers
+                "M0 0 S1 2 3",         // a smooth cubic missing its numbers
+                "M0 0 Q1 2",           // a quadratic missing its control point
+                "M0 0 T1",             // a smooth quadratic missing its point
+                "M0 0 A1 2 3 4 5",     // an arc missing its last number
+                "C1 2 3 4 5 6",        // a command before any move
+                "Q1 2 3 4",            // and the same for a quadratic
+                "T1 2",                // and for a smooth one
+                "S1 2 3 4",            // and for a smooth cubic
+                "A1 2 3 4 5 6 7",      // and for an arc
+        };
+        for (String d : truncated) {
+            assertTrue(d, SvgModel.parsePath(d).opCount() >= 0);
+        }
+        assertTrue("a half-written command draws no more than what came before",
+                SvgModel.parsePath("M0 0 C1 2 3").opCount() <= SvgModel.parsePath("M0 0").opCount());
+        assertEquals("a curve before any move draws nothing", 0,
+                SvgModel.parsePath("C1 2 3 4 5 6").opCount());
+    }
 }
