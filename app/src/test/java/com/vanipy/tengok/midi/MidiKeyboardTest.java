@@ -222,4 +222,16 @@ public class MidiKeyboardTest {
         FakeDevice.throwOnClose = false;
         assertNotNull(keyboard);
     }
+
+    @Test public void aDeviceWithNoOutputPortIsSkipped() {
+        FakeMidi.devices = new MidiDeviceInfo[] {info(0)};
+        FakeMidi.refuse = false;
+        FakeMidi.next = Shadow.newInstanceOf(MidiDevice.class);
+        FakePort.connected = null;
+        MidiKeyboard keyboard = keyboard((pitch, velocity) -> { });
+        keyboard.open();
+        assertNull("a device with no output port is not opened", FakePort.connected);
+        keyboard.close();
+        assertNotNull(keyboard);
+    }
 }
