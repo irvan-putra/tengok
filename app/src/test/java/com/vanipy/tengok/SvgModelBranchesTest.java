@@ -472,6 +472,8 @@ public class SvgModelBranchesTest {
         parse(wrap("<path d='5 5 5'/>"));
         parse(wrap("<path d='M1 1 L'/>"));
         parse(wrap("<path d='M1 1 Z 5'/>"));
+        parse(wrap("<path d='M1 1 Z5 5'/>"));
+        parse(wrap("<path d='M1 1 z5 5'/>"));
     }
 
     @Test public void aTokenThatIsNotANumberIsAbsentRatherThanGuessed() {
