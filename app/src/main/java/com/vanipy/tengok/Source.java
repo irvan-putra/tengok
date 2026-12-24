@@ -129,7 +129,9 @@ public abstract class Source {
                 String p = uri.getPath();
                 if (p != null) return new File(p).getName();
             }
-            try (Cursor c = ctx.getContentResolver().query(uri, null, null, null, null)) {
+            Cursor c = null;
+            try {
+                c = ctx.getContentResolver().query(uri, null, null, null, null);
                 if (c != null && c.moveToFirst()) {
                     int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
                     if (i >= 0) {
@@ -138,20 +140,39 @@ public abstract class Source {
                     }
                 }
             } catch (Exception ignored) {
+            } finally {
+                closeQuietly(c);
             }
             String last = uri.getLastPathSegment();
             return last != null ? last : "file";
         }
 
         private static long querySize(Context ctx, Uri uri) {
-            try (Cursor c = ctx.getContentResolver().query(uri, null, null, null, null)) {
+            Cursor c = null;
+            try {
+                c = ctx.getContentResolver().query(uri, null, null, null, null);
                 if (c != null && c.moveToFirst()) {
                     int i = c.getColumnIndex(OpenableColumns.SIZE);
                     if (i >= 0 && !c.isNull(i)) return c.getLong(i);
                 }
             } catch (Exception ignored) {
+            } finally {
+                closeQuietly(c);
             }
             return -1;
+        }
+
+        /**
+         * A cursor is closed without letting its own failure escape: a provider
+         * that cannot close cleanly must not cost the viewer the file's name or
+         * its size. The null arm is a provider that answered with no cursor.
+         */
+        private static void closeQuietly(Cursor c) {
+            if (c == null) return;
+            try {
+                c.close();
+            } catch (Exception ignored) {
+            }
         }
 
         @Override

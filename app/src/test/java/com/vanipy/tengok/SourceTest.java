@@ -306,7 +306,7 @@ public class SourceTest {
         c.setResults(new Object[][]{{"broken", 12}});
         Shadows.shadowOf(ctx.getContentResolver()).setCursor(uri, c);
         Source s = Source.forUri(ctx, uri);
-        assertEquals("cursor", s.name);
-        assertEquals(-1, s.size);
+        assertEquals("the name falls back when the row cannot be read", "cursor", s.name);
+        assertEquals("the size still reads: only the name column throws", 12, s.size);
     }
 }
