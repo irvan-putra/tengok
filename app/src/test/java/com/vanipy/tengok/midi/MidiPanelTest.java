@@ -793,6 +793,11 @@ public class MidiPanelTest {
             org.robolectric.Shadows.shadowOf(bar).getOnSeekBarChangeListener()
                     .onProgressChanged(bar, 3000, true);
         }
+        Button game = find(panel.view(), Button.class, "Game");
+        if (game != null) {
+            game.performClick();
+            settle(50);
+        }
         assertNotNull(panel.view());
         panel.release();
     }
