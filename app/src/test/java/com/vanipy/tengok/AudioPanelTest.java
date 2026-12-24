@@ -312,4 +312,24 @@ public class AudioPanelTest {
         assertNotNull(find(view, Button.class, "Play"));
         panel.release();
     }
+
+    @Test public void aSourceInMemoryIsHandedToThePlayerAsADataSource() {
+        final android.media.MediaDataSource mds = new android.media.MediaDataSource() {
+            @Override public int readAt(long position, byte[] buffer, int offset, int size) { return -1; }
+            @Override public long getSize() { return 4; }
+            @Override public void close() { }
+        };
+        org.robolectric.shadows.ShadowMediaPlayer.addMediaInfo(
+                org.robolectric.shadows.util.DataSource.toDataSource(mds),
+                new org.robolectric.shadows.ShadowMediaPlayer.MediaInfo(4000, 0));
+        Source s = new Source() {
+            @Override public java.io.InputStream open() { return new java.io.ByteArrayInputStream(new byte[4]); }
+            @Override public android.media.MediaDataSource mediaDataSource() { return mds; }
+        };
+        s.name = "song.mp3";
+        AudioPanel panel = withPlayer(new TestPlayer());
+        View view = panel.build(ctx, s);
+        assertNotNull(find(view, Button.class, "Play"));
+        panel.release();
+    }
 }
