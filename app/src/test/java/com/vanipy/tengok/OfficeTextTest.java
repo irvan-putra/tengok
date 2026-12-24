@@ -488,4 +488,34 @@ public class OfficeTextTest {
         int kept = r.sections.get(0).text.trim().length();
         assertTrue("the text stops growing at the cap: " + kept, kept < 6000);
     }
+
+    @Test public void aSharedStringIndexThatIsNegativeOrNotANumberIsBlank() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><si><t>Name</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1' t='s'><v>-1</v></c><c r='B1' t='s'><v>x</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("(empty sheet)", r.sections.get(0).text.trim());
+    }
+
+    @Test public void aCellValueStopsGrowingAtTheCap() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        StringBuilder digits = new StringBuilder();
+        for (int i = 0; digits.length() < 6000; i++) digits.append(i % 10);
+        String sheet = "<worksheet><sheetData><row r='1'><c r='A1'><v>" + digits
+                + "</v></c></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
+        assertTrue("a very long cell value still reads", r.sections.get(0).text.trim().length() > 0);
+    }
+
+    @Test public void aTargetWithADoubleSlashResolves() {
+        assertEquals("xl/a.xml", OfficeText.resolve("xl//", "a.xml"));
+        assertEquals("a/b.xml", OfficeText.resolve("", "a//b.xml"));
+    }
 }
