@@ -215,4 +215,31 @@ public class SourceTest {
         Source s = new Source.UriSource(ctx, uri);
         assertNotNull("a registered provider hands back a descriptor", s.openFd());
     }
+
+    @Test public void aFileUriWithNoPathFallsBackToItsSegment() {
+        Source s = Source.forUri(ctx, Uri.parse("file:"));
+        assertNotNull(s.name);
+    }
+
+    @Test public void anEmptyCursorFallsBackToTheSegment() {
+        Uri uri = Uri.parse("content://docs/empty/cursor");
+        RoboCursor c = new RoboCursor();
+        c.setColumnNames(java.util.Arrays.asList(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE));
+        c.setResults(new Object[][]{});
+        Shadows.shadowOf(ctx.getContentResolver()).setCursor(uri, c);
+        Source s = Source.forUri(ctx, uri);
+        assertEquals("cursor", s.name);
+        assertEquals(-1, s.size);
+    }
+
+    @Test public void aNullDisplayNameAndNoSizeColumnFallBack() {
+        Uri uri = Uri.parse("content://docs/null/name");
+        RoboCursor c = new RoboCursor();
+        c.setColumnNames(java.util.Arrays.asList(OpenableColumns.DISPLAY_NAME));
+        c.setResults(new Object[][]{{null}});
+        Shadows.shadowOf(ctx.getContentResolver()).setCursor(uri, c);
+        Source s = Source.forUri(ctx, uri);
+        assertEquals("name", s.name);
+        assertEquals(-1, s.size);
+    }
 }
