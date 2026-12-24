@@ -460,4 +460,18 @@ public class MidiFileTest {
                   0, 0xFF, 0x2F, 0)));
         assertEquals(2, later.tempos.size());
     }
+
+    @Test public void everyByteOfTheChunkMagicIsChecked() {
+        for (int i = 0; i < 4; i++) {
+            byte[] d = midi(1, 480, b(0, 0xFF, 0x2F, 0));
+            d[i] = 'X';
+            assertTrue("header magic byte " + i, reason(d).contains("MThd"));
+        }
+        byte[] base = midi(1, 480, b(0, 0xFF, 0x2F, 0));
+        for (int i = 0; i < 4; i++) {
+            byte[] d = base.clone();
+            d[14 + i] = 'X';
+            assertTrue("track magic byte " + i, reason(d).contains("MTrk"));
+        }
+    }
 }
