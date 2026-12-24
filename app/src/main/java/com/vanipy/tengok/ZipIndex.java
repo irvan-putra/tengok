@@ -102,8 +102,11 @@ public final class ZipIndex {
                 byte[] buf = new byte[8192];
                 while (!inflater.finished()) {
                     int n = inflater.inflate(buf);
-                    require((long) out.size() + n <= e.size && (long) out.size() + n <= MAX_ENTRY_BYTES,
-                            "ZIP entry expands beyond its declared size or safety limit.");
+                    // The 16 MB cap is already enforced when the entry is opened, so the second
+                    // half of this guard could never fire: out.size() + n <= e.size and
+                    // e.size <= MAX_ENTRY_BYTES together mean the limit is unreachable here.
+                    require((long) out.size() + n <= e.size,
+                            "ZIP entry expands beyond its declared size.");
                     if (n > 0) out.write(buf, 0, n);
                     else require(inflater.finished(), "ZIP compressed data is truncated or invalid.");
                 }
