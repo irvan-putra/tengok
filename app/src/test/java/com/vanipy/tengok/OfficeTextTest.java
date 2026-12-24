@@ -421,4 +421,71 @@ public class OfficeTextTest {
 
         assertTrue("a sheet past the budget is marked truncated", r.truncated);
     }
+
+    @Test public void aPartThatIsNotXmlIsNotASlide() throws Exception {
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", "<p:presentation><p:sldIdLst/></p:presentation>",
+                "ppt/slides/slide1.xml", "<p:sld><a:p><a:r><a:t>one</a:t></a:r></a:p></p:sld>",
+                "ppt/slides/slide2.xml.bak", "junk"));
+        assertEquals("one", r.sections.get(0).text);
+    }
+
+    @Test public void anEmptySharedStringEntryReadsAsBlank() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sst = "<sst><si></si><si><t>Name</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'>"
+                + "<c r='A1' t='s'><v>0</v></c><c r='B1' t='s'><v>1</v></c>"
+                + "</row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("\tName\n", r.sections.get(0).text);
+    }
+
+    @Test public void anExternalRelationshipTargetIsSkipped() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships>"
+                + "<Relationship Id='rId1' Target='worksheets/sheet1.xml'/>"
+                + "<Relationship Id='rId2' Target='http://example.test/x.xml' TargetMode='External'/>"
+                + "</Relationships>";
+        String sheet = "<worksheet><sheetData><row r='1'><c r='A1'><v>1</v></c></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("1", r.sections.get(0).text.trim());
+    }
+
+    @Test public void aNumericCellSaysSoAndACellOutsideARowIsIgnored() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        String sheet = "<worksheet><sheetData>"
+                + "<c r='A1'><v>9</v></c>"
+                + "<row r='1'><c r='A1' t='n'><v>5</v></c></row>"
+                + "</sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/worksheets/sheet1.xml", sheet));
+        assertEquals("5", r.sections.get(0).text.trim());
+    }
+
+    @Test public void aSlideNameWithNoNumberSortsFirst() throws Exception {
+        OfficeText.Result r = OfficeText.read(zip(
+                "ppt/presentation.xml", "<p:presentation><p:sldIdLst/></p:presentation>",
+                "ppt/slides/slideX.xml", "<p:sld><a:p><a:r><a:t>first</a:t></a:r></a:p></p:sld>",
+                "ppt/slides/slide2.xml", "<p:sld><a:p><a:r><a:t>second</a:t></a:r></a:p></p:sld>"));
+        assertEquals("first", r.sections.get(0).text);
+    }
+
+    @Test public void aVeryLongSharedStringIsCutAtTheLimit() throws Exception {
+        String wb = "<workbook xmlns:r='r'><sheets><sheet name='S' sheetId='1' r:id='rId1'/></sheets></workbook>";
+        String rels = "<Relationships><Relationship Id='rId1' Target='worksheets/sheet1.xml'/></Relationships>";
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; longText.length() < 6000; i++) longText.append(i).append(' ');
+        String sst = "<sst><si><t>" + longText + "</t></si></sst>";
+        String sheet = "<worksheet><sheetData><row r='1'><c r='A1' t='s'><v>0</v></c></row></sheetData></worksheet>";
+        OfficeText.Result r = OfficeText.read(zip("xl/workbook.xml", wb,
+                "xl/_rels/workbook.xml.rels", rels, "xl/sharedStrings.xml", sst,
+                "xl/worksheets/sheet1.xml", sheet));
+        int kept = r.sections.get(0).text.trim().length();
+        assertTrue("the text stops growing at the cap: " + kept, kept < 6000);
+    }
 }
