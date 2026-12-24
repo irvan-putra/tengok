@@ -77,7 +77,7 @@ public class AudioPanel {
             if (memory != null) player.setDataSource(memory);
             else if (uri != null) player.setDataSource(ctx, uri);
             else if (local != null) player.setDataSource(local.getAbsolutePath());
-            else throw new IllegalStateException("no playable source");
+            else { clock.setText("this device could not play this audio"); return; }
             player.setOnPreparedListener(preparedListener());
             player.setOnCompletionListener(completionListener());
             player.setOnErrorListener(errorListener());

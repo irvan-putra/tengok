@@ -51,7 +51,7 @@ public class AudioPanelTest {
     /** A player that answers back, so the panel's branches can be driven. */
     private static final class TestPlayer extends android.media.MediaPlayer {
         boolean playing;
-        boolean throwOnStart, throwOnIsPlaying, throwOnRelease;
+        boolean throwOnStart, throwOnIsPlaying, throwOnRelease, throwOnSeek;
 
         @Override public int getDuration() { return 5000; }
         @Override public boolean isPlaying() {
@@ -62,6 +62,7 @@ public class AudioPanelTest {
             if (throwOnStart) throw new IllegalStateException("gone");
             playing = true;
         }
+        @Override public void seekTo(int ms) { if (throwOnSeek) throw new IllegalStateException("gone"); }
         @Override public void pause() { playing = false; }
         @Override public void release() {
             if (throwOnRelease) throw new IllegalStateException("gone");
@@ -232,5 +233,83 @@ public class AudioPanelTest {
         player.throwOnRelease = true;
         panel.release();
         assertNotNull(view);
+    }
+
+    @Test public void aSourceWithNothingPlayableSaysSoInsteadOfCrashing() {
+        AudioPanel panel = withPlayer(new TestPlayer());
+        Source nothing = new Source() {
+            @Override public java.io.InputStream open() { return null; }
+        };
+        View view = panel.build(ctx, nothing);
+        assertNotNull("the panel says it cannot play rather than throwing",
+                find(view, TextView.class, "this device could not play this audio"));
+        panel.release();
+    }
+
+    @Test public void everyControlIsInertUntilTheTrackIsPrepared() {
+        TestPlayer player = new TestPlayer();
+        AudioPanel panel = withPlayer(player);
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        Button play = find(view, Button.class, "Play");
+        android.widget.SeekBar bar = find(view, android.widget.SeekBar.class, null);
+        panel.ticker.run();
+        panel.seekListener().onProgressChanged(bar, 500, true);
+        play.performClick();
+        assertFalse("nothing was started before the track was ready", player.playing);
+        assertNotNull(view);
+        panel.release();
+    }
+
+    @Test public void aPlayerThatNeverArrivedIsSurvivedAtEveryStep() {
+        AudioPanel panel = new AudioPanel() {
+            @Override android.media.MediaPlayer newPlayer() { return null; }
+        };
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        Button play = find(view, Button.class, "Play");
+        android.widget.SeekBar bar = find(view, android.widget.SeekBar.class, null);
+        panel.ticker.run();
+        panel.seekListener().onProgressChanged(bar, 500, true);
+        play.performClick();
+        assertNotNull(view);
+        panel.release();
+    }
+
+    @Test public void aSeekOnAPlayerThatHasGoneIsSwallowed() {
+        TestPlayer player = new TestPlayer();
+        player.throwOnSeek = true;
+        AudioPanel panel = withPlayer(player);
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        panel.preparedListener().onPrepared(player);
+        android.widget.SeekBar bar = find(view, android.widget.SeekBar.class, null);
+        panel.seekListener().onProgressChanged(bar, 500, true);
+        assertNotNull(view);
+        panel.release();
+    }
+
+    @Test public void aPreparedFlagWithoutAPlayerStillRefusesEveryControl() {
+        AudioPanel panel = new AudioPanel() {
+            @Override android.media.MediaPlayer newPlayer() { return null; }
+        };
+        View view = panel.build(ctx, new Source.BytesSource("song.mp3", new byte[] {1, 2, 3}));
+        // The prepared callback can arrive for a player the panel no longer holds: prepared is true
+        // and player is null, which is the arm both controls guard against.
+        panel.preparedListener().onPrepared(new TestPlayer());
+        Button play = find(view, Button.class, "Play");
+        android.widget.SeekBar bar = find(view, android.widget.SeekBar.class, null);
+        panel.seekListener().onProgressChanged(bar, 500, true);
+        play.performClick();
+        assertNotNull(view);
+        panel.release();
+    }
+
+    @Test public void aLocalFileSourceIsPlayedFromItsPath() throws Exception {
+        java.io.File f = java.io.File.createTempFile("song", ".mp3");
+        f.deleteOnExit();
+        AudioPanel panel = withPlayer(new TestPlayer());
+        Source src = new Source.FileSource(f);
+        assertEquals("the file source reports its file", f, src.localFile());
+        View view = panel.build(ctx, src);
+        assertNotNull(find(view, Button.class, "Play"));
+        panel.release();
     }
 }
