@@ -67,6 +67,29 @@ public class MidiPanelTest {
         return s;
     }
 
+    /** A source whose bytes are in memory, so the player is handed a data source and no uri. */
+    private static Source inMemory() {
+        Source s = new Source() {
+            @Override public InputStream open() {
+                return new ByteArrayInputStream(new byte[4]);
+            }
+            @Override public android.media.MediaDataSource mediaDataSource() {
+                return new android.media.MediaDataSource() {
+                    @Override public int readAt(long position, byte[] buffer, int offset, int size) {
+                        return -1;
+                    }
+                    @Override public long getSize() {
+                        return 4;
+                    }
+                    @Override public void close() {
+                    }
+                };
+            }
+        };
+        s.name = "song.mid";
+        return s;
+    }
+
     private static MidiFile.Note note(int track, int pitch, double start, double end) {
         MidiFile.Note n = new MidiFile.Note();
         n.track = track;
@@ -740,5 +763,27 @@ public class MidiPanelTest {
         panel.release();
         panel.release();
         assertNotNull(panel.view());
+    }
+
+    @Test public void theTickerAndControlsAreQuietAfterRelease() {
+        MidiPanel panel = new MidiPanel(ctx, playable(Uri.parse("content://media/audio/50")), song(1, false));
+        panel.release();
+        panel.ticker.run();
+        SeekBar seek = find(panel.view(), SeekBar.class, null);
+        if (seek != null) {
+            org.robolectric.Shadows.shadowOf(seek).getOnSeekBarChangeListener()
+                    .onProgressChanged(seek, 5000, true);
+        }
+        assertNotNull(panel.view());
+    }
+
+    @Test public void aSongWhoseBytesAreInMemoryIsPlayedFromADataSource() {
+        MidiPanel panel = new MidiPanel(ctx, inMemory(), song(1, false));
+        settle(50);
+        layOut(panel.view());
+        find(panel.view(), Button.class, "Play").performClick();
+        settle(100);
+        assertNotNull(find(panel.view(), Button.class, "Play"));
+        panel.release();
     }
 }
