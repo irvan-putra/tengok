@@ -1,0 +1,43 @@
+name: browser coverage
+
+# The real-browser harness, run. tools/browser-coverage.cjs measures what only a browser does on
+# this page: the MIDI parse and piano roll, the Web Audio synth behind playback, and the sniffed
+# viewers. The Node tests under docs/tests cover the logic with fakes; this covers the parts that
+# have no fake to stand in for them.
+#
+# It was checked in and nothing ran it, so the figure it reports was only ever a number someone
+# typed into a terminal. This is the job that makes it a number the repository reports about
+# itself.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: The page in a real browser
+        # Chrome is on the runner image and the harness finds it; the CDP client is Node's own
+        # WebSocket, so there is nothing to install.
+        run: node tools/browser-coverage.cjs
+      - name: Keep the figure this run measured
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tengok-browser-coverage
+          path: coverage-browser.json
+          if-no-files-found: warn
+          retention-days: 14

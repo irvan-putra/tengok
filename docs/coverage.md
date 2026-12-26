@@ -55,3 +55,24 @@ When the framework call throws - an unregistered provider, a media player that r
 source in a test - the probe never runs and the line reads as unexecuted even though the call was
 made. Source line 164 and AudioPanel line 77 are both this. The fix is a fixture that lets the
 call succeed, not another test that makes it fail.
+
+## Browser coverage
+
+`tools/browser-coverage.cjs` measures the page in headless Chrome: the MIDI parse and the piano
+roll, the Web Audio synth behind playback, the sniffed viewers, and the raw-bytes viewer. The Node
+tests under `docs/tests/` cover the logic with fakes; this covers what has no fake, which is
+everything that needs a browser.
+
+```sh
+node tools/browser-coverage.cjs          # writes coverage-browser.json
+```
+
+Read the figure per file. The total is not comparable across changes: V8 records coverage only for
+the functions a page entered, so a drive that opens one more viewer moves every denominator in the
+run. `synth.js` read 3/16 before the harness could open a MIDI file and 24/42 after, and the second
+number is not "eight times better" - it is a different set of functions. Compare a file's own ratio
+before and after; never compare two totals.
+
+A missing figure means the drive did not reach the code, not that the code is unused. The harness
+throws when the page never opens the MIDI view, rather than clicking nothing and publishing a green
+run with the synth untested.
