@@ -141,8 +141,9 @@ Not driven: the play-along game (game.js 2/6, game-core.js 3/40), the convert ca
 (convert.js 2/14), the zip viewer (zip.js 2/7). All three are reachable from the page.
 
 Next: start the game from the MIDI view's "Start the game" button - that is the largest single
-gap in the repository and it needs no fixture. The harness runs in CI:
-`.github/workflows/browser-coverage.yml`.
+gap in the repository and it needs no fixture. The harness runs in CI
+(`.github/workflows/browser-coverage.yml`, run 52022575974), and it printed these same per-file
+figures on the runner, so a local run and a CI run agree here.
 
 ### simak
 
@@ -207,10 +208,12 @@ Not driven: no CI job runs these flows - `ci.yml` does not touch tests/browser, 
 above is still a number from a terminal. core/handoff.js at 1/4 is the same in all six flows,
 which says none of them reaches the hand-off.
 
-The workflow that runs all six is now in the repository (`.github/workflows/browser-coverage.yml`,
+The workflow that runs all six is in the repository (`.github/workflows/browser-coverage.yml`,
 denting 0c6e400): one job, the same order as a hand run, the checkout linked to `~/denting`, and
-the six JSON files uploaded. It is unconfirmed until its first run lands - read the job's printed
-figures before trusting it.
+the six JSON files uploaded. Run 52022524365 passed and printed 1249/2743, 383/1448, 1084/2559,
+1062/2515, 1082/2546 and 1524/2984 in that order - the same numerators as the local run above and
+denominators up to six ranges smaller, so treat a denominator as the runner's own and compare
+ratios, not the raw totals.
 
 Next: confirm that run, then core/handoff.js, which is 1/4 in all six flows.
 
