@@ -37,10 +37,14 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest -Pshard=1
       - name: Unit tests (shard 2 of 2)
         run: ./gradlew --no-daemon :app:testDebugUnitTest -Pshard=2
+      # The report, then the gate, each judging what it found: the report used to sit inside the
+      # gate step, so a failing shard took the report with it.
+      - name: The JaCoCo report, whatever the tests did
+        if: always()
+        run: ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
       - name: Coverage gate
-        run: |
-          ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
-          python3 tools/coverage-gate.py
+        if: always()
+        run: python3 tools/coverage-gate.py
       # The report goes up whether the gate passed or not: the numbers a
       # runner measures have differed from a local run by a branch, and
       # without the file there is nothing to compare.
