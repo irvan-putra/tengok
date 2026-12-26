@@ -178,6 +178,28 @@ async function drive({ cdp, sessionId, sleep }) {
   }, sessionId).then((r) => r.result.value);
   if (clicked !== 'clicked') throw new Error('browser coverage: the MIDI view never opened (' + clicked + ')');
   await sleep(2000);
+  // The play-along game is the other half of the page and nothing drove it: the MIDI view's
+  // "Start the game" button hands the same song to the falling-notes game, which is where
+  // game.js and game-core.js live. Strike a few keys while it runs so the judging path runs too.
+  const gameStarted = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const go = [...document.querySelectorAll('button')].find((b) => /start the game/i.test(b.textContent));
+      if (!go) return 'no game button';
+      go.click();
+      return 'started';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (gameStarted !== 'started') throw new Error('browser coverage: the game never started (' + gameStarted + ')');
+  await sleep(1200);
+  await evaluate(`(() => {
+    const keys = ['a','s','d','f','g','h','j','k'];
+    for (const k of keys) window.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+    return true;
+  })()`);
+  await sleep(1200);
+
   // A file the sniffer cannot place lands on the hex viewer. Drive that on purpose: until now
   // the only reason the hex path ran was that the MIDI fixture was malformed.
   await evaluate(`(() => {
