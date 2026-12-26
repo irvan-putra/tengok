@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tengok-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
