@@ -99,6 +99,8 @@ Tracked as issue #8.
 - [#12 A small byte-order-marked SVG opens as hex](https://github.com/irvan-putra/tengok/issues/12)
 - [#13 Collect coverage from a real browser: Web MIDI and audio only exist in a browser](https://github.com/irvan-putra/tengok/issues/13)
 
+- [#8 Conversion pairs beyond the current set](https://github.com/irvan-putra/tengok/issues/8)
+
 ## Building and checking
 
 ```
