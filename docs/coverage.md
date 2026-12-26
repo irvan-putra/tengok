@@ -129,19 +129,22 @@ capability, only more of the page driven. The harness runs in CI: `.github/workf
 
 ### tengok
 
-Ranges 229/458: app.js 20/57 (35%), convert.js 2/14 (14%), game-core.js 3/40 (8%), game.js 2/6
-(33%), midi-view.js 20/42 (48%), midi.js 39/82 (48%), sniffer.js 98/132 (74%), synth.js 24/42
+Ranges 232/462: app.js 20/57 (35%), convert.js 2/14 (14%), game-core.js 3/40 (8%), game.js 4/10
+(40%), midi-view.js 21/42 (50%), midi.js 39/82 (48%), sniffer.js 98/132 (74%), synth.js 24/42
 (57%), viewers.js 19/36 (53%), zip.js 2/7 (29%).
 
 Drives: every sniffer route (magic bytes, declared MIME, extension, text head, unplaceable), a
-MIDI file dropped through the file input, the piano roll, the synth's play path, and the
-raw-bytes viewer on a second file the sniffer cannot place.
+MIDI file dropped through the file input, the piano roll, the synth's play path, the play-along
+game started with eight key strikes, and the raw-bytes viewer on a second file the sniffer cannot
+place.
 
-Not driven: the play-along game (game.js 2/6, game-core.js 3/40), the convert cards
-(convert.js 2/14), the zip viewer (zip.js 2/7). All three are reachable from the page.
+Not driven: the game's own loop - game-core.js is still 3/40 because the falling-note scoring
+never starts, even though the game screen opens - the convert cards (convert.js 2/14), and the zip
+viewer (zip.js 2/7). All three are reachable from the page.
 
-Next: start the game from the MIDI view's "Start the game" button - that is the largest single
-gap in the repository and it needs no fixture. The harness runs in CI
+Next: find what starts the falling-note loop inside the game rather than striking more keys -
+the song is handed to the game but its scoring and timing code never runs, so game-core.js at 3/40
+is the largest gap left here. The harness runs in CI
 (`.github/workflows/browser-coverage.yml`, run 52022575974), and it printed these same per-file
 figures on the runner, so a local run and a CI run agree here.
 
