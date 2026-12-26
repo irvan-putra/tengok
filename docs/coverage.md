@@ -82,7 +82,7 @@ run with the synth untested.
 Written 27 December 2026, for whoever picks this up next. One section per repository: the figure
 per file as it stands, what the harness drives, what it does not drive, and the next concrete
 step. Every figure is ranges covered/total from that repository's own harness; the ratio per file
-is the thing to compare, never the total (see the two traps below).
+is the thing to compare, never the total (see the traps below).
 
 ### The traps, first
 
