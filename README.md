@@ -96,6 +96,9 @@ Tracked as issue #8.
 - **Playback pill (idea).** MIDI and audio playback is the canonical Live Update case. While a song or audio file is playing or paused, show an Android 16 Live Update (promoted ongoing notification): the file name and position as the status-bar chip, with play/pause and stop actions, so playback keeps its place when you leave the viewer. It shows only during a real playback session and clears on stop. Below Android 16 it degrades to a normal media notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built. Tracked as issue #7.
 - **Edit the roll and save a new .mid (idea).** The piano roll becomes editable: drag a note in time or pitch, lengthen or delete it, hear it at once, and save a new `.mid` through the system file picker, never over the original. Read-only stays for the opened file and editing is an explicit mode, so the design rules in this file change and that is a scope decision first. It needs an SMF writer, which is the largest new piece. Background: [Drawing dynamic visualizations](https://vanipy.com/kaji/drawing-dynamic-visualizations/). Nothing built. Tracked as issue #9.
 
+- [#12 A small byte-order-marked SVG opens as hex](https://github.com/irvan-putra/tengok/issues/12)
+- [#13 Collect coverage from a real browser: Web MIDI and audio only exist in a browser](https://github.com/irvan-putra/tengok/issues/13)
+
 ## Building and checking
 
 ```
