@@ -195,7 +195,13 @@ flow collected. Six flows call it. Five report, one does not:
 
 Every total is two thirds vendor: `web/vendor/abcjs-basic-min.js` is 970-1195 ranges of it. Read
 the ratios for `web/` and `core/` instead - app.js runs 36-46 of 80-106 depending on the flow,
-core/smf.js 42-55 of 64-74, core/handoff.js 1/4 in every one of them.
+core/smf.js 42-55 of 64-74, and core/handoff.js 1/4 in five of the six.
+
+core/handoff.js was 1/4 in all six until denting b8cc447: the guide flow exported the .mid and
+stopped, and the handover notes - the other half of what leaves the product - were never exported
+by anything. That flow now clicks Export handover notes and reads the document, so the file is
+18/35 there and the flow's own total is 1267/2774. The other five flows still report 1/4, which is
+true of them.
 
 Fixed 27 December: guide-viewport called `cov.stop(p)` after its viewport loop, where `p` is out
 of scope, so it threw ReferenceError on every run and had never written a figure. It reports now.
@@ -204,9 +210,10 @@ Two traps specific to this repository: `score-chords` starts its own server on 8
 URL it is given, so any other port gets ERR_CONNECTION_REFUSED; and the flows serve `~/denting`,
 so a checkout somewhere else has to be reachable at that path.
 
-Not driven: no CI job runs these flows - `ci.yml` does not touch tests/browser, so every figure
-above is still a number from a terminal. core/handoff.js at 1/4 is the same in all six flows,
-which says none of them reaches the hand-off.
+Not driven: the five flows that do not export the handover notes, and whatever else the page
+offers that no flow touches. The CI job now runs all six (`.github/workflows/browser-coverage.yml`,
+denting 0c6e400, run 52022524365 passed with all six figures printed), so these are numbers the
+repository reports about itself.
 
 The workflow that runs all six is in the repository (`.github/workflows/browser-coverage.yml`,
 denting 0c6e400): one job, the same order as a hand run, the checkout linked to `~/denting`, and
@@ -215,7 +222,8 @@ the six JSON files uploaded. Run 52022524365 passed and printed 1249/2743, 383/1
 denominators up to six ranges smaller, so treat a denominator as the runner's own and compare
 ratios, not the raw totals.
 
-Next: confirm that run, then core/handoff.js, which is 1/4 in all six flows.
+Next: the ratios for `web/` and `core/` in the five flows that do not export the notes, and the
+page paths no flow touches at all.
 
 ### Not started, and why
 
