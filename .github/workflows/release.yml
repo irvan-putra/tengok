@@ -10,7 +10,29 @@ permissions:
   contents: write
 
 jobs:
+  # A release publishes on a commit the coverage gate has measured and passed. The gate runs
+  # in its own workflow, so this reads its last run for this commit rather than running it
+  # again: a release beside a red gate is the same lie as a check that never runs.
+  gate:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: the coverage gate passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha=$(git rev-parse HEAD 2>/dev/null || echo "${{ github.sha }}")
+          ok=$(gh run list --workflow=coverage.yml --commit "${{ github.sha }}" --limit 50 \
+                 --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
+          if [ "$ok" -eq 0 ]; then
+            echo "no successful coverage run for this commit: a release cannot publish on an unmeasured commit" >&2
+            exit 1
+          fi
   consistency:
+    needs: gate
     # patuh pre-publish source gate: package, version format, label,
     # permission/license drift, family icon geometry, badge reads the
     # candidate version. A failure stops the release before anything builds.
