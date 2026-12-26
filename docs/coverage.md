@@ -76,3 +76,126 @@ before and after; never compare two totals.
 A missing figure means the drive did not reach the code, not that the code is unused. The harness
 throws when the page never opens the MIDI view, rather than clicking nothing and publishing a green
 run with the synth untested.
+
+## The sweep across repositories: where it stands
+
+Written 27 December 2026, for whoever picks this up next. One section per repository: the figure
+per file as it stands, what the harness drives, what it does not drive, and the next concrete
+step. Every figure is ranges covered/total from that repository's own harness; the ratio per file
+is the thing to compare, never the total (see the two traps below).
+
+### The traps, first
+
+**A fixture can lie for as long as the harness exists.** tengok's browser harness fed the page a
+MIDI file whose track chunk declared 28 bytes over 23 bytes of track data. The page's parser
+refused it, the page fell back to the raw-bytes card, no transport was rendered, and the harness's
+Play click found no button and returned quietly. synth.js read 3/16 for as long as the harness had
+existed: module level only, because nothing ever called into it. The fix was three lines, and the
+part that matters is the second: a missing Play button now throws. A harness that cannot find the
+thing it came to click must fail, not publish a figure.
+
+**Denominators move when new code paths run.** V8 records coverage only for the functions a page
+entered, so opening one more viewer moves every denominator in the run. tengok's synth.js went
+3/16 to 24/42 in one change: not eight times the coverage, a different set of functions. Quote the
+ratio per file, and compare a file against its own past, never two totals.
+
+**A reload throws away what the page's scripts did before it.** V8 keeps one coverage entry per
+script URL, and after a navigation that entry carries the last compilation's counts. simak's
+harness has to reload the page to drive a deploy, so the deploy passes run first and the page's
+own controls run last, on the final load. Anything a page does before the last reload is invisible.
+If a drive needs two different final states, that is two runs or two page targets, not one.
+
+### sahut
+
+Ranges 135/311 across ten files: main.js 90/197, thread.js 5/30, storage.js 12/21, stage.js 11/15,
+archive.js 1/13, capabilities.js 5/11, player.js 5/10, recorder.js 3/10, boot.js 2/2,
+examples.js 1/2.
+
+Drives: a page load with a real camera-less getUserMedia path, the permission decision, the
+MediaStream lifecycle, the device-gone path, MediaRecorder, and the layout.
+
+Not driven: threads and archive. A hand run gives 135/312 rather than 135/311 - the recorder has a
+timing dependency, recorded and left rather than chased.
+
+Next: thread.js (5/30) and archive.js (1/13) are the two largest gaps and neither needs a new
+capability, only more of the page driven. The harness runs in CI: `.github/workflows/browser-coverage.yml`.
+
+### tengok
+
+Ranges 229/458: app.js 20/57 (35%), convert.js 2/14 (14%), game-core.js 3/40 (8%), game.js 2/6
+(33%), midi-view.js 20/42 (48%), midi.js 39/82 (48%), sniffer.js 98/132 (74%), synth.js 24/42
+(57%), viewers.js 19/36 (53%), zip.js 2/7 (29%).
+
+Drives: every sniffer route (magic bytes, declared MIME, extension, text head, unplaceable), a
+MIDI file dropped through the file input, the piano roll, the synth's play path, and the
+raw-bytes viewer on a second file the sniffer cannot place.
+
+Not driven: the play-along game (game.js 2/6, game-core.js 3/40), the convert cards
+(convert.js 2/14), the zip viewer (zip.js 2/7). All three are reachable from the page.
+
+Next: start the game from the MIDI view's "Start the game" button - that is the largest single
+gap in the repository and it needs no fixture. The harness runs in CI:
+`.github/workflows/browser-coverage.yml`.
+
+### simak
+
+Ranges 39/45: app.js 18/24 (75%), sw.js 20/20 (100%), data.js 1/1 (100%).
+
+Drives: the page's controls (star a session, open its note, type in it, Day 2, Guide, back to
+Day 1), the legacy card with saved state, the worker's fetch handler on a cache hit, a cache miss
+that is then cached, and a non-GET; then three deploys - a new worker replacing one whose cache is
+still on the device, a deploy missing a precached asset, and a deploy with no worker script.
+
+Not driven: app.js line 136 (registration rejected) and lines 140-144 (the controllerchange
+reload). Each needs a final load in a different state from the one the controls need, so one run
+cannot hold both. Line 83 (a tab naming no day) has no route from the UI at all; the tabs are
+fixed in index.html.
+
+Next: give the harness a second page target, or take coverage between phases, so a run can hold
+both final states. The harness runs in CI: `.github/workflows/browser-coverage.yml`.
+
+### tuju
+
+Ranges 64/106: meter 24/45, review 40/61. Eight checks pass. The harness is tools/coverage.mjs
+with a V8 client, against a build.
+
+Next: review (40/61) - the harness reaches the tool but not its second half.
+
+### aiq
+
+Ranges 91/108: App.tsx 19/24, Diagrams.tsx 59/65, QuantumScene.tsx 12/15, index.tsx 1/4, with
+three.js measured under SwiftShader. The harness is tools/coverage.mjs against the Vite dev
+server.
+
+The page it measures is not deployed: vanipy.com/aiq/ answers 404 and no pages workflow exists, so
+the harness measures a page nobody can open. Issue #1 records that.
+
+Next: index.tsx (1/4) and App.tsx (19/24); the deploy question is separate and belongs to Irvan.
+
+### denting
+
+No harness and no coverage gate of any kind. Next: build the harness before anything else, and
+check first that the page has a module script - aiq's first harness measured a blank page because
+index.html loaded nothing.
+
+### Not started, and why
+
+pantau, sanggup, tangkai, daya, bayang: deferred by Irvan's order, not half-built. When they come
+up, read each one first: pantau is Kotlin with jest and a JaCoCo gate (not Ruby), bayang is a Node
+package with c8, and sanggup has an android/tools/coverage-baseline.json. tumbuh's twelve branches
+and its Robolectric route belong to another agent. kokok is closed at 92 uncovered lines of 1891
+covered with 230 tests green; its device-only lines wait on Irvan's answer about the emulator
+route, and the question page is
+https://vanipy.com/kaji/coverage-gate-device-only-lines/.
+
+### The rest of the web repositories
+
+These have a tools/coverage.mjs and were measured earlier in this sweep; re-run `node
+tools/coverage.mjs` in each for its current figure rather than trusting a number written here:
+
+bakat, bidik, buat, cabang, cetakan, denyut, fantasi, jumpa, kapan, kemas, masak, menit, munyuk,
+naga, onda, pythonid-10-2026, saku, sambung, singgah, singkap, tagih, tindak, unggun.
+
+Next: the same three questions as above for each - does a CI job run the harness, what does it
+drive, and which file has the worst ratio. A harness checked in that no job runs is a number
+someone typed into a terminal.
