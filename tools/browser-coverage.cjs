@@ -1,0 +1,190 @@
+// Real-browser coverage for the tengok page.
+//
+// The page's interesting code runs only in a browser: MIDI parsing and the
+// piano roll, the Web Audio synthesis behind playback, and the game. A Node run
+// cannot execute any of it, and jsdom has neither MIDI nor an audio graph.
+//
+// Chrome ships no MIDI device, so the present-device path needs a stub installed
+// before the page's own scripts run; the absent-device path is then the real
+// one. Autoplay is allowed so the audio graph starts without a click.
+//
+// The page is plain scripts under docs/, so a script's URL is its source file.
+//
+// Usage: node tools/browser-coverage.cjs [--out coverage-browser.json]
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const { collect } = require('./v8-coverage.cjs');
+
+const ROOT = path.join(__dirname, '..');
+const DOCS = path.join(ROOT, 'docs');
+const TYPES = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.html': 'text/html',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.mid': 'audio/midi',
+};
+
+// A small valid MIDI file: one track, one note on/off, tempo and a program
+// change, so the parser and the synth both have something real to chew on.
+const MIDI_BYTES = [
+  0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x00, 0x60,
+  0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, 0x1c,
+  0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,
+  0x00, 0xc0, 0x00,
+  0x00, 0x90, 0x3c, 0x64,
+  0x83, 0x60, 0x80, 0x3c, 0x00,
+  0x00, 0xff, 0x2f, 0x00,
+];
+
+// The stub the page sees as a MIDI device, installed before its scripts run.
+const MIDI_STUB = `
+  (() => {
+    const listeners = {};
+    const input = {
+      id: 'stub-in',
+      name: 'Stub MIDI In',
+      manufacturer: 'coverage',
+      state: 'connected',
+      addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+      removeEventListener: () => {},
+    };
+    const output = {
+      id: 'stub-out',
+      name: 'Stub MIDI Out',
+      manufacturer: 'coverage',
+      state: 'connected',
+      send: () => {},
+      clear: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const access = {
+      inputs: new Map([['stub-in', input]]),
+      outputs: new Map([['stub-out', output]]),
+      sysexEnabled: false,
+      onstatechange: null,
+      addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+      removeEventListener: () => {},
+    };
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      configurable: true,
+      value: () => Promise.resolve(access),
+    });
+    window.__midiStub = { input, output, access, listeners };
+  })();
+`;
+
+function serve(dir) {
+  const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split('?')[0]);
+    let file = path.join(dir, url === '/' ? 'index.html' : url);
+    if (!file.startsWith(dir)) {
+      res.statusCode = 403;
+      return res.end('no');
+    }
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.statusCode = 404;
+      return res.end('not found');
+    }
+    res.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream');
+    res.end(fs.readFileSync(file));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+// Feed the page a MIDI file through its own file input, then let the piano roll
+// and the synth do their work.
+async function drive({ cdp, sessionId, sleep }) {
+  const evaluate = (expression) =>
+    cdp.send('Runtime.evaluate', { expression, awaitPromise: true }, sessionId);
+  await sleep(1500);
+  await evaluate(`(() => {
+    const input = document.getElementById('file-input');
+    const bytes = new Uint8Array(${JSON.stringify(MIDI_BYTES)});
+    const file = new File([bytes], 'coverage.mid', { type: 'audio/midi' });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change'));
+    return true;
+  })()`);
+  await sleep(2500);
+  // Play it, so the Web Audio path runs rather than only the parse.
+  await evaluate(`(() => {
+    const buttons = [...document.querySelectorAll('button')];
+    const play = buttons.find((b) => /play/i.test(b.textContent));
+    if (play) play.click();
+    return true;
+  })()`);
+  await sleep(2000);
+}
+
+async function main() {
+  const outIndex = process.argv.indexOf('--out');
+  const outFile = outIndex > -1 ? process.argv[outIndex + 1] : path.join(ROOT, 'coverage-browser.json');
+  const server = await serve(DOCS);
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const result = await collect({
+      url: `${origin}/`,
+      origin,
+      settleMs: 2000,
+      setup: drive,
+      chromeArgs: ['--autoplay-policy=no-user-gesture-required'],
+      beforeNavigate: async ({ cdp, sessionId }) => {
+        await cdp.send(
+          'Page.addScriptToEvaluateOnNewDocument',
+          { source: MIDI_STUB },
+          sessionId
+        );
+      },
+    });
+
+    const files = [];
+    for (const script of result.scripts) {
+      const parsed = new URL(script.url);
+      if (parsed.origin !== origin) continue;
+      const file = path.join(DOCS, parsed.pathname);
+      if (!fs.existsSync(file)) continue;
+      let covered = 0;
+      let total = 0;
+      for (const fn of script.functions) {
+        for (const range of fn.ranges) {
+          total += 1;
+          if (range.count > 0) covered += 1;
+        }
+      }
+      files.push({ file: path.relative(ROOT, file), covered, total });
+    }
+    files.sort((a, b) => a.file.localeCompare(b.file));
+    const covered = files.reduce((n, f) => n + f.covered, 0);
+    const total = files.reduce((n, f) => n + f.total, 0);
+
+    fs.writeFileSync(outFile, JSON.stringify({ scripts: result.scripts, files }, null, 1));
+    console.log(`browser coverage: ${files.length} page files, ranges ${covered}/${total}`);
+    for (const f of files) console.log(`  ${f.file} ${f.covered}/${f.total}`);
+    if (result.consoleErrors.length) {
+      console.log(`  page errors: ${result.consoleErrors.slice(0, 3).join(' | ')}`);
+    }
+    console.log(`  written to ${outFile}`);
+    return 0;
+  } finally {
+    server.close();
+  }
+}
+
+main().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (err) => {
+    console.error(`browser coverage failed: ${err.stack || err.message}`);
+    process.exitCode = 1;
+  }
+);

@@ -7,9 +7,16 @@
 //
 // Usage as a library:
 //   const { collect } = require('./v8-coverage.cjs');
-//   const result = await collect({ url, setup, settleMs });
+//   const result = await collect({ url, setup, beforeNavigate, workerCoverage });
 // result is the raw Profiler.takePreciseCoverage answer, filtered to scripts
 // served from the page's own origin, plus the page's console errors.
+//
+// beforeNavigate runs after the page session is set up and before the URL is
+// loaded, which is where a script has to be injected for the page's own scripts
+// to see it (Page.addScriptToEvaluateOnNewDocument).
+//
+// workerCoverage attaches to service workers as they start, because a worker
+// does its install and activate work before any later attach can see it.
 'use strict';
 
 const { spawn } = require('node:child_process');
@@ -46,6 +53,7 @@ function connect(wsUrl) {
   let nextId = 1;
   const pending = new Map();
   const events = [];
+  const listeners = [];
   ws.addEventListener('message', (msg) => {
     const data = JSON.parse(msg.data);
     if (data.id && pending.has(data.id)) {
@@ -55,7 +63,12 @@ function connect(wsUrl) {
       else resolve(data.result);
       return;
     }
-    if (data.method) events.push(data);
+    if (data.method) {
+      events.push(data);
+      for (const listener of listeners) {
+        if (listener.method === data.method) listener.handler(data.params);
+      }
+    }
   });
   const opened = new Promise((resolve, reject) => {
     ws.addEventListener('open', resolve);
@@ -74,19 +87,30 @@ function connect(wsUrl) {
         ws.send(JSON.stringify(payload));
       });
     },
+    on(method, handler) {
+      listeners.push({ method, handler });
+    },
     async waitFor(method, timeoutMs = 20000) {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
         const seen = events.find((e) => e.method === method);
         if (seen) return seen;
-        await new Promise((resolve) => setTimeout(resolve, 25));
+        await sleep(25);
       }
       throw new Error(`timed out waiting for ${method}`);
     },
   };
 }
 
-async function collect({ url, setup, settleMs = 1500, origin, chromeArgs = [] }) {
+async function collect({
+  url,
+  setup,
+  beforeNavigate,
+  workerCoverage = false,
+  settleMs = 1500,
+  origin,
+  chromeArgs = [],
+}) {
   if (!CHROME) throw new Error('no chrome binary found; set CHROME_PATH');
   const userDataDir = mkdtempSync(join(tmpdir(), 'v8cov-'));
   const chrome = spawn(
@@ -120,20 +144,50 @@ async function collect({ url, setup, settleMs = 1500, origin, chromeArgs = [] })
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
 
     const consoleErrors = [];
-    cdp.ws.addEventListener('message', (msg) => {
-      const data = JSON.parse(msg.data);
-      if (data.method === 'Runtime.exceptionThrown' && data.sessionId === sessionId) {
-        consoleErrors.push(
-          data.params.exceptionDetails.exception?.description ||
-            data.params.exceptionDetails.text
-        );
-      }
+    const workerSessions = [];
+    const workerErrors = [];
+    cdp.on('Runtime.exceptionThrown', (params) => {
+      if (params.sessionId && params.sessionId !== sessionId) return;
+      consoleErrors.push(
+        params.exceptionDetails?.exception?.description || params.exceptionDetails?.text
+      );
     });
 
     await cdp.send('Runtime.enable', {}, sessionId);
     await cdp.send('Page.enable', {}, sessionId);
     await cdp.send('Profiler.enable', {}, sessionId);
     await cdp.send('Profiler.startPreciseCoverage', { callCount: true, detailed: true }, sessionId);
+
+    // A service worker does its install and activate work before any later
+    // attach can see it, so attach as it starts: the browser pauses each new
+    // worker, coverage is switched on, and only then is it resumed.
+    if (workerCoverage) {
+      cdp.on('Target.attachedToTarget', async (params) => {
+        if (params.targetInfo.type !== 'service_worker') return;
+        try {
+          await cdp.send('Profiler.enable', {}, params.sessionId);
+          await cdp.send(
+            'Profiler.startPreciseCoverage',
+            { callCount: true, detailed: true },
+            params.sessionId
+          );
+          workerSessions.push(params.sessionId);
+        } catch (err) {
+          workerErrors.push(`${params.targetInfo.url}: ${err.message}`);
+        } finally {
+          await cdp
+            .send('Runtime.runIfWaitingForDebugger', {}, params.sessionId)
+            .catch(() => {});
+        }
+      });
+      await cdp.send('Target.setAutoAttach', {
+        autoAttach: true,
+        waitForDebuggerOnStart: true,
+        flatten: true,
+      });
+    }
+
+    if (beforeNavigate) await beforeNavigate({ cdp, sessionId, sleep });
 
     await cdp.send('Page.navigate', { url }, sessionId);
     await cdp.waitFor('Page.loadEventFired');
@@ -142,6 +196,22 @@ async function collect({ url, setup, settleMs = 1500, origin, chromeArgs = [] })
 
     const coverage = await cdp.send('Profiler.takePreciseCoverage', {}, sessionId);
     await cdp.send('Profiler.stopPreciseCoverage', {}, sessionId);
+
+    // Workers attached before they ran, so their coverage is complete: take it
+    // from the sessions started above.
+    for (const workerSession of workerSessions) {
+      try {
+        const workerCoverageResult = await cdp.send(
+          'Profiler.takePreciseCoverage',
+          {},
+          workerSession
+        );
+        coverage.result.push(...workerCoverageResult.result);
+        await cdp.send('Profiler.stopPreciseCoverage', {}, workerSession);
+      } catch (err) {
+        workerErrors.push(err.message);
+      }
+    }
 
     const want = origin ? new URL(origin).origin : new URL(url).origin;
     const scripts = coverage.result.filter((entry) => {
@@ -153,7 +223,7 @@ async function collect({ url, setup, settleMs = 1500, origin, chromeArgs = [] })
       }
     });
 
-    return { scripts, consoleErrors, chromeStderr: stderr };
+    return { scripts, consoleErrors, workerErrors, chromeStderr: stderr };
   } finally {
     try {
       if (cdp) {
