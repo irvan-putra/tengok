@@ -104,6 +104,54 @@ async function drive({ cdp, sessionId, sleep }) {
   const evaluate = (expression) =>
     cdp.send('Runtime.evaluate', { expression, awaitPromise: true }, sessionId);
   await sleep(1500);
+  // The sniffer decides which viewer a dropped file gets, and the MIDI fixture only ever
+  // takes one of its routes. Exercise the rest the way a file drop would: magic bytes for
+  // every kind it knows, then a declared MIME, then an extension, then a head that is only
+  // text, and finally a head it cannot place.
+  await evaluate(`(() => {
+    const S = window.TengokSniffer;
+    if (!S) return false;
+    const b = (...v) => new Uint8Array(v);
+    const zip = b(0x50, 0x4b, 0x03, 0x04);
+    const png = b(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    const jpg = b(0xff, 0xd8, 0xff, 0xe0);
+    const gif = b(0x47, 0x49, 0x46, 0x38, 0x39, 0x61);
+    const wave = b(0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45);
+    const mp4 = b(0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d);
+    const midi = b(0x4d, 0x54, 0x68, 0x64);
+    const text = b(0x23, 0x20, 0x68, 0x65, 0x6c, 0x6c, 0x6f, 0x0a, 0x74, 0x68, 0x65, 0x72, 0x65);
+    const binary = b(0x00, 0x01, 0x02, 0x03, 0x04, 0x05);
+    const empty = b();
+    S.sniff('a.zip', '', zip);
+    S.sniff('a.png', '', png);
+    S.sniff('a.jpg', '', jpg);
+    S.sniff('a.gif', '', gif);
+    S.sniff('a.wav', '', wave);
+    S.sniff('a.mp4', '', mp4);
+    S.sniff('a.mid', '', midi);
+    S.sniff('a.txt', '', text);
+    S.sniff('a.bin', '', binary);
+    S.sniff('', 'audio/midi', binary);
+    S.sniff('', 'image/png', binary);
+    S.sniff('', 'audio/wav', binary);
+    S.sniff('', 'video/mp4', binary);
+    S.sniff('', 'text/plain', binary);
+    S.sniff('a.mid', '', binary);
+    S.sniff('a.png', '', binary);
+    S.sniff('a.txt', '', binary);
+    S.sniff('a.zip', '', binary);
+    S.sniff('a.m4a', '', binary);
+    S.sniff('', '', empty);
+    S.byMagic(zip);
+    S.byMagic(binary);
+    S.byMime('audio/midi');
+    S.byMime('');
+    S.byExtension('a.mid');
+    S.byExtension('');
+    S.looksLikeText(text);
+    S.looksLikeText(binary);
+    return true;
+  })()`);
   await evaluate(`(() => {
     const input = document.getElementById('file-input');
     const bytes = new Uint8Array(${JSON.stringify(MIDI_BYTES)});
