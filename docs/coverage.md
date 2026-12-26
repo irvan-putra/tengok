@@ -174,9 +174,33 @@ Next: index.tsx (1/4) and App.tsx (19/24); the deploy question is separate and b
 
 ### denting
 
-No harness and no coverage gate of any kind. Next: build the harness before anything else, and
-check first that the page has a module script - aiq's first harness measured a blank page because
-index.html loaded nothing.
+There is no separate harness here, and there does not need to be one: `tests/browser/coverage.cjs`
+switches coverage on inside the playwright flows that already drive the page, and merges what each
+flow collected. Six flows call it. Five report, one does not:
+
+  guide-flow       1249/2748
+  player-timeline  1084/2564
+  assistant-bridge 1062/2519
+  fresh-aim        1082/2551
+  score-chords     1524/2990
+  guide-viewport   383/1450
+
+Every total is two thirds vendor: `web/vendor/abcjs-basic-min.js` is 970-1195 ranges of it. Read
+the ratios for `web/` and `core/` instead - app.js runs 36-46 of 80-106 depending on the flow,
+core/smf.js 42-55 of 64-74, core/handoff.js 1/4 in every one of them.
+
+Fixed 27 December: guide-viewport called `cov.stop(p)` after its viewport loop, where `p` is out
+of scope, so it threw ReferenceError on every run and had never written a figure. It reports now.
+
+Two traps specific to this repository: `score-chords` starts its own server on 8140 whatever base
+URL it is given, so any other port gets ERR_CONNECTION_REFUSED; and the flows serve `~/denting`,
+so a checkout somewhere else has to be reachable at that path.
+
+Not driven: no CI job runs these flows - `ci.yml` does not touch tests/browser, so every figure
+above is still a number from a terminal. core/handoff.js at 1/4 is the same in all six flows,
+which says none of them reaches the hand-off.
+
+Next: a workflow that runs the six flows and keeps their JSON, then core/handoff.js.
 
 ### Not started, and why
 
