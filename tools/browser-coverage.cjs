@@ -34,7 +34,7 @@ const TYPES = {
 // change, so the parser and the synth both have something real to chew on.
 const MIDI_BYTES = [
   0x4d, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x01, 0x00, 0x60,
-  0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, 0x1c,
+  0x4d, 0x54, 0x72, 0x6b, 0x00, 0x00, 0x00, 0x17,
   0x00, 0xff, 0x51, 0x03, 0x07, 0xa1, 0x20,
   0x00, 0xc0, 0x00,
   0x00, 0x90, 0x3c, 0x64,
@@ -163,14 +163,34 @@ async function drive({ cdp, sessionId, sleep }) {
     return true;
   })()`);
   await sleep(2500);
-  // Play it, so the Web Audio path runs rather than only the parse.
+  // Play it, so the Web Audio path runs rather than only the parse. The transport only exists
+  // once the page has accepted the file and opened the MIDI view, so a missing Play button means
+  // the drop did not land: fail here rather than publish a page figure with the synth untested.
+  const clicked = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const play = [...document.querySelectorAll('button')].find((b) => /play/i.test(b.textContent));
+      if (!play) return 'no transport';
+      play.click();
+      return 'clicked';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (clicked !== 'clicked') throw new Error('browser coverage: the MIDI view never opened (' + clicked + ')');
+  await sleep(2000);
+  // A file the sniffer cannot place lands on the hex viewer. Drive that on purpose: until now
+  // the only reason the hex path ran was that the MIDI fixture was malformed.
   await evaluate(`(() => {
-    const buttons = [...document.querySelectorAll('button')];
-    const play = buttons.find((b) => /play/i.test(b.textContent));
-    if (play) play.click();
+    const input = document.getElementById('file-input');
+    const bytes = new Uint8Array([0x00, 0x01, 0x02, 0x03, 0x04, 0x05]);
+    const file = new File([bytes], 'coverage.bin', { type: '' });
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change'));
     return true;
   })()`);
-  await sleep(2000);
+  await sleep(1000);
 }
 
 async function main() {
