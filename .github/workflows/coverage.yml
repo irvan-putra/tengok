@@ -40,7 +40,7 @@ jobs:
       - name: Coverage gate
         run: |
           ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
-          python3 tools/coverage-ratchet.py
+          python3 tools/coverage-gate.py
       # The report goes up whether the gate passed or not: the numbers a
       # runner measures have differed from a local run by a branch, and
       # without the file there is nothing to compare.
