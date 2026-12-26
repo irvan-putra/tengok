@@ -144,9 +144,8 @@ viewer (zip.js 2/7). All three are reachable from the page.
 
 Next: find what starts the falling-note loop inside the game rather than striking more keys -
 the song is handed to the game but its scoring and timing code never runs, so game-core.js at 3/40
-is the largest gap left here. The figures above with the game in them are from a local run: the
-run on 6a4c1e0 was still queued when this was written, so confirm it printed 232/462 before
-quoting them as the repository's own. The harness runs in CI
+is the largest gap left here. Run 52026440424 printed 232/462 on the
+runner with game.js 4/10 and game-core.js 3/40, so these are the repository's own figures. The harness runs in CI
 (`.github/workflows/browser-coverage.yml`, run 52022575974), and it printed these same per-file
 figures on the runner, so a local run and a CI run agree here.
 
