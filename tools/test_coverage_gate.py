@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The rule that lets a file shrink without counting as a regression.
 
-Run with: python3 tools/test_coverage_ratchet.py
+Run with: python3 tools/test_coverage_gate.py
 
 Deleting code that could not run takes covered instructions with it, so the covered count falls
 while nothing gets worse. The ratchet forgives that only when the file's own total is in the record
@@ -15,7 +15,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location(
-    "coverage_ratchet", os.path.join(HERE, "coverage-ratchet.py")
+    "coverage_gate", os.path.join(HERE, "coverage-gate.py")
 )
 ratchet = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ratchet)

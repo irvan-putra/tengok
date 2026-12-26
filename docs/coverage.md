@@ -1,13 +1,13 @@
 # Coverage
 
-The gate is `tools/coverage-ratchet.py` over the JaCoCo report at
+The gate is `tools/coverage-gate.py` over the JaCoCo report at
 `app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml`. It requires 100% of
 instructions, branches, functions and lines, with no exclusions and no ignore list, and it
 refuses to let any file fall below the figure recorded in `tools/coverage-baseline.json`.
 
 ```sh
 ./gradlew :app:testDebugUnitTest :app:jacocoTestReport   # the whole suite, then the report
-python3 tools/coverage-ratchet.py                        # the gate
+python3 tools/coverage-gate.py                        # the gate
 ```
 
 The report task merges `app/build/jacoco/testDebugUnitTest.exec` with `app/build/jacoco-parts/*.exec`,
