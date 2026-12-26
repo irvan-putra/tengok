@@ -99,6 +99,13 @@ entered, so opening one more viewer moves every denominator in the run. tengok's
 3/16 to 24/42 in one change: not eight times the coverage, a different set of functions. Quote the
 ratio per file, and compare a file against its own past, never two totals.
 
+**A coverage step that throws writes no file, and a missing file reads as "not measured yet".**
+Twice in one night a flow reported nothing because it failed, not because the code was unmeasured:
+denting's guide-viewport called `cov.stop(p)` where `p` was out of scope, and tengok's harness
+clicked a Play button that was not there. Both looked like a gap in coverage and both were a
+broken harness. The check is mechanical: a flow must either write its file or fail the run. If a
+figure is missing, read the run before you read the number.
+
 **A reload throws away what the page's scripts did before it.** V8 keeps one coverage entry per
 script URL, and after a navigation that entry carries the last compilation's counts. simak's
 harness has to reload the page to drive a deploy, so the deploy passes run first and the page's
@@ -200,7 +207,12 @@ Not driven: no CI job runs these flows - `ci.yml` does not touch tests/browser, 
 above is still a number from a terminal. core/handoff.js at 1/4 is the same in all six flows,
 which says none of them reaches the hand-off.
 
-Next: a workflow that runs the six flows and keeps their JSON, then core/handoff.js.
+The workflow that runs all six is now in the repository (`.github/workflows/browser-coverage.yml`,
+denting 0c6e400): one job, the same order as a hand run, the checkout linked to `~/denting`, and
+the six JSON files uploaded. It is unconfirmed until its first run lands - read the job's printed
+figures before trusting it.
+
+Next: confirm that run, then core/handoff.js, which is 1/4 in all six flows.
 
 ### Not started, and why
 
