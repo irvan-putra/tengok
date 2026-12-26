@@ -86,7 +86,7 @@ function connect(wsUrl) {
   };
 }
 
-async function collect({ url, setup, settleMs = 1500, origin }) {
+async function collect({ url, setup, settleMs = 1500, origin, chromeArgs = [] }) {
   if (!CHROME) throw new Error('no chrome binary found; set CHROME_PATH');
   const userDataDir = mkdtempSync(join(tmpdir(), 'v8cov-'));
   const chrome = spawn(
@@ -100,6 +100,7 @@ async function collect({ url, setup, settleMs = 1500, origin }) {
       '--disable-gpu',
       '--disable-dev-shm-usage',
       '--window-size=1280,900',
+      ...chromeArgs,
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] }
