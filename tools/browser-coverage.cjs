@@ -431,46 +431,6 @@ async function driveNoAudio({ cdp, sessionId, sleep }) {
     throw new Error('browser coverage: with no AudioContext the transport reads ' + JSON.stringify(label));
 }
 
-// A browser without Web Audio. Chrome has one, so the page's "This browser has no Web Audio
-// support." card never appears in the main run: this pass removes both constructors before the
-// page's scripts load, which is the only way a person meets that sentence.
-const NO_AUDIO = `
-  delete window.AudioContext;
-  delete window.webkitAudioContext;
-`;
-
-async function driveNoAudio({ cdp, sessionId, sleep }) {
-  const value = (expression) =>
-    cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)
-      .then((r) => r.result.value);
-  await sleep(1500);
-  const opened = await value(`(() => {
-    const b = [...document.querySelectorAll('button')].find((el) => el.textContent.trim() === 'MIDI song');
-    if (!b) return 'no MIDI sample on the page';
-    b.click();
-    return 'clicked';
-  })()`);
-  if (opened !== 'clicked') throw new Error('browser coverage: ' + opened);
-  await sleep(1500);
-  const played = await value(`(() => {
-    const b = [...document.querySelectorAll('.toolbar button')].find((el) => /Play/.test(el.textContent));
-    if (!b) return 'no Play control in the transport';
-    b.click();
-    return 'clicked';
-  })()`);
-  if (played !== 'clicked') throw new Error('browser coverage: ' + played);
-  await sleep(800);
-  const said = await value(`[...document.querySelectorAll('.card')].map((c) => c.textContent).join(' | ')`);
-  if (!said.includes('no Web Audio support'))
-    throw new Error('browser coverage: with no AudioContext the page said ' + JSON.stringify(said.slice(0, 200)));
-  const label = await value(`(() => {
-    const b = [...document.querySelectorAll('.toolbar button')].find((el) => /Play/.test(el.textContent));
-    return b ? b.textContent.trim() : 'none';
-  })()`);
-  if (!label.includes('Play'))
-    throw new Error('browser coverage: with no AudioContext the transport reads ' + JSON.stringify(label));
-}
-
 async function main() {
   const outIndex = process.argv.indexOf('--out');
   const outFile = outIndex > -1 ? process.argv[outIndex + 1] : path.join(ROOT, 'coverage-browser.json');
