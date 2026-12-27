@@ -132,25 +132,26 @@ capability, only more of the page driven. The harness runs in CI: `.github/workf
 
 ### tengok
 
-Ranges 232/462: app.js 20/57 (35%), convert.js 2/14 (14%), game-core.js 3/40 (8%), game.js 4/10
-(40%), midi-view.js 21/42 (50%), midi.js 39/82 (48%), sniffer.js 98/132 (74%), synth.js 24/42
-(57%), viewers.js 19/36 (53%), zip.js 2/7 (29%).
+Ranges 353/621: app.js 21/57, convert.js 2/14, game-core.js 54/87, game.js 70/118,
+midi-view.js 21/42, midi.js 39/82, sniffer.js 98/132, synth.js 27/46, viewers.js 19/36, zip.js 2/7.
 
-Drives: every sniffer route (magic bytes, declared MIME, extension, text head, unplaceable), a
-MIDI file dropped through the file input, the piano roll, the synth's play path, the play-along
-game started with eight key strikes, and the raw-bytes viewer on a second file the sniffer cannot
-place.
+Drives: every sniffer route (magic bytes, declared MIME, extension, text head, unplaceable), a MIDI
+file dropped through the file input, the piano roll, the synth's play path, the raw-bytes viewer on
+a second file the sniffer cannot place, and the play-along game properly: a track picked from the
+picker, the song started, keys struck while it runs, the pause and the resume, the final card when
+the song runs out, Play again, Restart and Back to the viewer.
 
-Not driven: the game's own loop - game-core.js is still 3/40 because the falling-note scoring
-never starts, even though the game screen opens - the convert cards (convert.js 2/14), and the zip
-viewer (zip.js 2/7). All three are reachable from the page.
+That last one is what was missing. The harness used to press "Start the game" and then strike keys,
+but that button opens the track picker, not the board: no track means no song clock, no falling
+note and no judging, so game-core.js read 3/40 with eight key strikes that could not score. A track
+has to be picked first. The harness now throws when the picker, the board, Start, Restart or Back is
+not there, and reads the final card's own text rather than assuming it appeared.
 
-Next: find what starts the falling-note loop inside the game rather than striking more keys -
-the song is handed to the game but its scoring and timing code never runs, so game-core.js at 3/40
-is the largest gap left here. Run 52026440424 printed 232/462 on the
-runner with game.js 4/10 and game-core.js 3/40, so these are the repository's own figures. The harness runs in CI
-(`.github/workflows/browser-coverage.yml`, run 52022575974), and it printed these same per-file
-figures on the runner, so a local run and a CI run agree here.
+Not driven: the convert cards (convert.js 2/14), the zip viewer (zip.js 2/7), and the MIDI view's
+own halves beyond the piano roll (midi-view.js 21/42). All three are reachable from the page.
+
+Next: convert.js and zip.js, in that order - both are whole viewers the sniffer already offers and
+nothing opens.
 
 ### simak
 

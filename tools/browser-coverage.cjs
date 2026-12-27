@@ -193,12 +193,90 @@ async function drive({ cdp, sessionId, sleep }) {
   }, sessionId).then((r) => r.result.value);
   if (gameStarted !== 'started') throw new Error('browser coverage: the game never started (' + gameStarted + ')');
   await sleep(1200);
+  // The game screen that opens is the track picker, not the board: until a track is picked there is
+  // no song clock, no falling note and no judging, which is why game-core.js sat at 3/40 while the
+  // harness struck keys at a picker. Pick the first track, then start it.
+  const clickButton = async (text, within = 'button') => {
+    const said = await cdp.send('Runtime.evaluate', {
+      expression: `(() => {
+        const b = [...document.querySelectorAll(${JSON.stringify(within)})]
+          .find((el) => el.textContent.includes(${JSON.stringify(text)}));
+        if (!b) return 'missing';
+        b.click();
+        return 'clicked';
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, sessionId).then((r) => r.result.value);
+    if (said !== 'clicked') {
+      const seen = await cdp.send('Runtime.evaluate', {
+        expression: `[...document.querySelectorAll(${JSON.stringify(within)})].map((b) => b.textContent.trim()).join(' | ')`,
+        awaitPromise: true,
+        returnByValue: true,
+      }, sessionId).then((r) => r.result.value);
+      throw new Error('browser coverage: the game has no "' + text + '" control (' + said + '); it has: ' + seen);
+    }
+  };
+  const clickIfPresent = async (text, within = 'button') => {
+    const said = await cdp.send('Runtime.evaluate', {
+      expression: `(() => {
+        const b = [...document.querySelectorAll(${JSON.stringify(within)})]
+          .find((el) => el.textContent.includes(${JSON.stringify(text)}));
+        if (!b) return false;
+        b.click();
+        return true;
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, sessionId).then((r) => r.result.value);
+    return said === true;
+  };
+  await clickButton('Track 1', 'button.track-pick');
+  await sleep(900);
+  const boardUp = await cdp.send('Runtime.evaluate', {
+    expression: `!!document.querySelector('canvas.game-canvas')`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (!boardUp) throw new Error('browser coverage: picking a track drew no game board');
+  await clickButton('Start', '.toolbar button');
+  await sleep(600);
+  // The fixture is a handful of notes, so the song can be over before the pause: take the pause when
+  // it is there, and otherwise take the resume, which is the same clock in the other direction.
+  const paused = await clickIfPresent('Pause', '.toolbar button');
+  await sleep(400);
+  await clickIfPresent('Resume', '.toolbar button');
+  await sleep(400);
+  // Keys while the song runs: the judging path, the sparks and the live rank.
   await evaluate(`(() => {
     const keys = ['a','s','d','f','g','h','j','k'];
-    for (const k of keys) window.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+    for (const k of keys) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { key: k }));
+    }
     return true;
   })()`);
   await sleep(1200);
+  // A short song runs out: the game says so and offers the two ways on, which is the arm a person
+  // reaches at the end of every song.
+  const finishedSaid = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const card = [...document.querySelectorAll('.card.final')][0];
+      return card ? card.textContent.slice(0, 40) : '';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (!finishedSaid) throw new Error('browser coverage: the song ended and the game said nothing');
+  if (!/Song finished/.test(finishedSaid))
+    throw new Error('browser coverage: the final card said ' + JSON.stringify(finishedSaid));
+  await clickButton('Play again', '.card.final button');
+  await sleep(700);
+  // Restart takes the game back to its first note, and Back returns to the viewer.
+  await clickButton('Restart', '.toolbar button');
+  await sleep(600);
+  await clickButton('Back', '.toolbar button');
+  await sleep(900);
 
   // A file the sniffer cannot place lands on the hex viewer. Drive that on purpose: until now
   // the only reason the hex path ran was that the MIDI fixture was malformed.
