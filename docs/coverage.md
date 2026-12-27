@@ -132,27 +132,31 @@ capability, only more of the page driven. The harness runs in CI: `.github/workf
 
 ### tengok
 
-Ranges 417/702: app.js 45/76, convert.js 20/37, game-core.js 54/87, game.js 70/118,
-midi-view.js 21/42, midi.js 39/82, sniffer.js 99/133, synth.js 27/46, viewers.js 26/44, zip.js 16/37.
+Ranges 419/703: app.js 45/76, convert.js 20/37, game-core.js 54/87, game.js 70/118,
+midi-view.js 23/43, midi.js 39/82, sniffer.js 99/133, synth.js 27/46, viewers.js 26/44, zip.js 16/37.
 
 Drives: every sniffer route (magic bytes, declared MIME, extension, text head, unplaceable), a MIDI
-file dropped through the file input, the piano roll, the synth's play path, the raw-bytes viewer on
-a second file the sniffer cannot place, the play-along game properly (a track picked from the
-picker, the song started, keys struck while it runs, the pause and the resume, the final card, Play
-again, Restart, Back), the ZIP sample's listing with one entry opened in memory, and the Convert
-card twice - a text file saved as another encoding and an audio file saved as WAV.
+file dropped through the file input, the piano roll and its transport (stop the roll that opens
+playing, start it again, stop it, then seek), the synth's play path, the raw-bytes viewer on a
+second file the sniffer cannot place, the play-along game properly (a track picked from the picker,
+the song started, keys struck while it runs, the pause and the resume, the final card, Play again,
+Restart, Back), the ZIP sample's listing with one entry opened in memory, and the Convert card twice
+- a text file saved as another encoding and an audio file saved as WAV.
 
-Two of those were drives that could not work rather than code nobody had written. "Start the game"
-opens the track picker, not the board, so with no track picked there was no song clock, no falling
-note and no judging, and game-core.js read 3/40 while eight key strikes scored nothing. And the
-archive viewer and the conversion cards were never opened at all. The harness now throws when the
-picker, the board, a game control, the ZIP listing or a Save as button is missing, and reads the
-page's own "Saved ..." line rather than assuming the conversion ran.
+Two traps are worth naming, both the same shape. "Start the game" opens the track picker, not the
+board, so with no track picked there was no song clock, no falling note and no judging, and
+game-core.js read 3/40 while eight key strikes scored nothing. And the fixture song is under a
+second long: pressing Play and looking for Pause a second later finds the roll already finished and
+the label back on Play, which reads exactly like a roll that will not start. It does start - the
+Pause is there within 50 ms - so the transport drive polls for it instead of sleeping. A short
+fixture makes "it never started" and "it already ended" look the same; check the clock, not the
+label.
 
-Not driven: the MIDI view's own halves beyond the piano roll (midi-view.js 21/42) and the image
-conversion path, which needs an image fixture the harness does not carry.
+Not driven: the no-Web-Audio card (a browser without an AudioContext, which needs a second pass with
+the constructors removed before the page's scripts run), the image conversion path (needs an image
+fixture the harness does not carry), and the rest of midi-view.js.
 
-Next: midi-view.js, then the image conversion.
+Next: the no-Web-Audio card, then the image conversion.
 
 ### simak
 

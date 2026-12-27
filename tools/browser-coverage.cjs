@@ -178,6 +178,40 @@ async function drive({ cdp, sessionId, sleep }) {
   }, sessionId).then((r) => r.result.value);
   if (clicked !== 'clicked') throw new Error('browser coverage: the MIDI view never opened (' + clicked + ')');
   await sleep(2000);
+  // The transport: the roll is already playing when the view opens, so stop it, start it again and
+  // stop it once more, then seek. The fixture is a two-second song, so the pause has to be caught
+  // while it is there rather than looked for after a second.
+  const transportSaid = await cdp.send('Runtime.evaluate', {
+    expression: `(async () => {
+      const btn = () => [...document.querySelectorAll('.toolbar button')].find((b) => /Play|Pause/.test(b.textContent));
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      if (!btn()) return { error: 'no transport button' };
+      if (btn().textContent.includes('Pause')) { btn().click(); await wait(300); }
+      if (!btn().textContent.includes('Play')) return { error: 'the roll did not stop' };
+      btn().click();
+      let paused = false;
+      for (let i = 0; i < 10 && !paused; i += 1) {
+        await wait(50);
+        paused = !!btn() && btn().textContent.includes('Pause');
+      }
+      if (!paused) return { error: 'pressing Play never started the roll' };
+      btn().click();
+      await wait(200);
+      const seek = document.querySelector('input.seek');
+      if (!seek) return { error: 'no seek slider' };
+      seek.value = String(Math.floor(Number(seek.max) / 2));
+      seek.dispatchEvent(new Event('change'));
+      await wait(200);
+      const clock = [...document.querySelectorAll('.toolbar .muted')].map((e) => e.textContent.trim()).join('');
+      return { clock, label: btn().textContent.trim() };
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (transportSaid.error) throw new Error('browser coverage: ' + transportSaid.error);
+  if (/^0:00 /.test(transportSaid.clock))
+    throw new Error('browser coverage: seeking left the clock at ' + JSON.stringify(transportSaid.clock));
+
   // The play-along game is the other half of the page and nothing drove it: the MIDI view's
   // "Start the game" button hands the same song to the falling-notes game, which is where
   // game.js and game-core.js live. Strike a few keys while it runs so the judging path runs too.
