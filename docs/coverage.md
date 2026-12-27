@@ -132,8 +132,8 @@ capability, only more of the page driven. The harness runs in CI: `.github/workf
 
 ### tengok
 
-Ranges 464/771: app.js 50/79, convert.js 27/44, game-core.js 54/87, game.js 70/118,
-midi-view.js 35/56, midi.js 55/101, sniffer.js 99/146, synth.js 28/49, viewers.js 30/54, zip.js 16/37.
+Ranges 486/785: app.js 50/79, convert.js 27/44, game-core.js 54/87, game.js 70/118,
+midi-view.js 35/56, midi.js 55/101, sniffer.js 99/146, synth.js 28/49, viewers.js 30/54, zip.js 38/51.
 
 Two passes. The first drives the page in a browser that has everything: every sniffer route, a MIDI
 file dropped through the file input, the piano roll and its transport (stop the roll that opens
@@ -156,6 +156,11 @@ second long: pressing Play and looking for Pause a second later finds the roll a
 the label back on Play, which reads exactly like a roll that will not start. It does start - the
 Pause is there within 50 ms - so the transport drive polls for it and asserts on the clock moving
 after a seek, not on the label.
+
+The archive viewer's failure arms are driven too: a ZIP carrying a folder, an encrypted entry and an
+entry whose checksum does not match its bytes, each of which has its own sentence in the viewer and
+each of which is a file a person can be handed. The harness throws when a sentence is not the one the
+viewer promises.
 
 Not driven: the rest of midi-view.js and midi.js.
 

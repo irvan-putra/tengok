@@ -354,6 +354,62 @@ async function drive({ cdp, sessionId, sleep }) {
     throw new Error('browser coverage: the ZIP listing has no entry to open (' + openedEntry + ')');
   await sleep(1500);
 
+  // A ZIP is a file a person can be handed, and most of the ways one goes wrong have their own
+  // sentence in the viewer. This one carries a folder, an encrypted entry and an entry whose
+  // checksum does not match its bytes - all three things a real archive from someone else can hold.
+  const brokenZip = 'UEsDBBQAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAZm9sZGVyL1BLAwQUAAEAAAAAAAAA5eiiXAYAAAAGAAAACgAAAGxvY2tlZC50eHRzZWNyZXRQSwMEFAAAAAAAAAAAAHhWNBIFAAAABQAAAAsAAABjb3JydXB0LnR4dGhlbGxvUEsBAhQAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAAGZvbGRlci9QSwECFAAUAAEAAAAAAAAA5eiiXAYAAAAGAAAACgAAAAAAAAAAAAAAAAAlAAAAbG9ja2VkLnR4dFBLAQIUABQAAAAAAAAAAAB4VjQSBQAAAAUAAAALAAAAAAAAAAAAAAAAAFMAAABjb3JydXB0LnR4dFBLBQYAAAAAAwADAKYAAACBAAAAAAA=';
+  const droppedZip = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const input = document.getElementById('file-input');
+      if (!input) return 'no file input';
+      const raw = atob(${JSON.stringify(brokenZip)});
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      const file = new File([bytes], 'broken.zip', { type: 'application/zip' });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+      return 'dropped';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (droppedZip !== 'dropped') throw new Error('browser coverage: ' + droppedZip);
+  await sleep(1500);
+  const zipRows = await cdp.send('Runtime.evaluate', {
+    expression: `[...document.querySelectorAll('.zip-entry')].map((r) => r.textContent.trim()).join(' | ')`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (!/folder\//.test(zipRows) || !/Folder/.test(zipRows))
+    throw new Error('browser coverage: the folder entry did not read as a folder: ' + JSON.stringify(zipRows));
+  const openEntry = async (name) => {
+    const said = await cdp.send('Runtime.evaluate', {
+      expression: `(() => {
+        const b = [...document.querySelectorAll('.zip-entry button')].find((el) => el.textContent.includes(${JSON.stringify(name)}));
+        if (!b) return 'no entry named ' + ${JSON.stringify(name)};
+        b.click();
+        return 'clicked';
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, sessionId).then((r) => r.result.value);
+    if (said !== 'clicked') throw new Error('browser coverage: ' + said);
+    await sleep(900);
+    return cdp.send('Runtime.evaluate', {
+      expression: `[...document.querySelectorAll('.zip-entry')].map((r) => r.textContent.trim()).join(' | ')`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, sessionId).then((r) => r.result.value);
+  };
+  const locked = await openEntry('locked.txt');
+  if (!/Encrypted entries cannot be opened/.test(locked))
+    throw new Error('browser coverage: an encrypted entry said ' + JSON.stringify(locked));
+  const corrupt = await openEntry('corrupt.txt');
+  if (!/checksum check failed/.test(corrupt))
+    throw new Error('browser coverage: an entry with a bad checksum said ' + JSON.stringify(corrupt));
+
   // The Convert card under a viewer: a text file saved as another encoding, and an audio file saved
   // as WAV. Both are whole conversions the page offers and nothing drove.
   const convertOne = async (sample, label) => {
