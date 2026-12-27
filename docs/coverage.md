@@ -77,6 +77,14 @@ A missing figure means the drive did not reach the code, not that the code is un
 throws when the page never opens the MIDI view, rather than clicking nothing and publishing a green
 run with the synth untested.
 
+## The per-function table is a hint
+
+The gate reads the total. A per-function table from this harness is a hint, not proof: a zero can
+mean the line never ran, or that the compilation which ran it was not kept by the collector. In
+sahut, one of five zeros checked by hand was the second kind - the drive asserted the sentence the
+line produces, and the report still read zero. Read a zero as a question to answer, never as a gap
+to fill, and compare per function between two runs rather than two totals.
+
 ## The sweep across repositories: where it stands
 
 Written 27 December 2026, for whoever picks this up next. One section per repository: the figure
