@@ -117,11 +117,15 @@ public class ConvertPanelTest {
         }
     }
 
-    @Test public void aKindWithNothingToConvertGetsNoCard() {
+    @Test public void aKindWithNothingToConvertSaysSo() {
         Activity host = Robolectric.buildActivity(Activity.class).setup().get();
         ConvertPanel panel = new ConvertPanel(host, new Source.BytesSource("song.mid", new byte[0]),
                 Sniffer.Kind.MIDI, null);
-        assertNull(panel.build());
+        View card = panel.build();
+        assertNotNull(card);
+        assertNull("no convert button", find(card, Button.class, "Save as"));
+        assertNotNull("the card says why there is no button",
+                find(card, TextView.class, "This file has no conversions."));
     }
 
     @Test public void everyTargetGetsAButtonAndItsNote() throws Exception {

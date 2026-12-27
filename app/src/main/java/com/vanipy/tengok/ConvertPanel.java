@@ -56,10 +56,18 @@ public class ConvertPanel {
         this.head = head;
     }
 
-    /** The card view, or null when this kind has nothing to convert to. */
+    /**
+     * The card view. A kind with nothing to convert to gets the sentence that says so: this is the
+     * place that decides whether a convert button appears, so the guard still speaks and a test
+     * reaches it through the same method the viewer calls.
+     */
     public View build() {
         java.util.List<Convert.Target> targets = Convert.targetsFor(kind);
-        if (targets.isEmpty()) return null;
+        if (targets.isEmpty()) {
+            LinearLayout none = Ui.card(host);
+            none.addView(Ui.muted(host, "This file has no conversions."));
+            return none;
+        }
         card = Ui.card(host);
         card.addView(Ui.line(host, "Convert"));
         card.addView(Ui.muted(host,
