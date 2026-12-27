@@ -145,7 +145,7 @@ That last one is what was missing. The harness used to press "Start the game" an
 but that button opens the track picker, not the board: no track means no song clock, no falling
 note and no judging, so game-core.js read 3/40 with eight key strikes that could not score. A track
 has to be picked first. The harness now throws when the picker, the board, Start, Restart or Back is
-not there, and reads the final card's own text rather than assuming it appeared.
+not there, and reads the final card's text rather than assuming it appeared.
 
 Not driven: the convert cards (convert.js 2/14), the zip viewer (zip.js 2/7), and the MIDI view's
 own halves beyond the piano roll (midi-view.js 21/42). All three are reachable from the page.
@@ -183,13 +183,13 @@ with a V8 client, against a build.
 
 Next: review (40/61) - the harness reaches the tool but not its second half.
 
-### gasing
+### aiq
 
 Ranges 91/108: App.tsx 19/24, Diagrams.tsx 59/65, QuantumScene.tsx 12/15, index.tsx 1/4, with
 three.js measured under SwiftShader. The harness is tools/coverage.mjs against the Vite dev
 server.
 
-The page it measures is not deployed: vanipy.com/gasing/ answers 404 and no pages workflow exists, so
+The page it measures is not deployed: vanipy.com/aiq/ answers 404 and no pages workflow exists, so
 the harness measures a page nobody can open. Issue #1 records that.
 
 Next: index.tsx (1/4) and App.tsx (19/24); the deploy question is separate and belongs to Irvan.
