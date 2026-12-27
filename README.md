@@ -100,6 +100,7 @@ Tracked as issue #8.
 - [#13 Collect coverage from a real browser: Web MIDI and audio only exist in a browser](https://github.com/irvan-putra/tengok/issues/13)
 
 - [#8 Conversion pairs beyond the current set](https://github.com/irvan-putra/tengok/issues/8)
+- [#14 Mutation testing: the gate, the weekly run and the first measurement](https://github.com/irvan-putra/tengok/issues/14)
 
 ## Building and checking
 
