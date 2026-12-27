@@ -106,11 +106,14 @@ clicked a Play button that was not there. Both looked like a gap in coverage and
 broken harness. The check is mechanical: a flow must either write its file or fail the run. If a
 figure is missing, read the run before you read the number.
 
-**A reload throws away what the page's scripts did before it.** V8 keeps one coverage entry per
-script URL, and after a navigation that entry carries the last compilation's counts. simak's
-harness has to reload the page to drive a deploy, so the deploy passes run first and the page's
-own controls run last, on the final load. Anything a page does before the last reload is invisible.
-If a drive needs two different final states, that is two runs or two page targets, not one.
+**A reload throws away what the page's scripts did before it, and the collector now keeps it.**
+V8 reports one entry per script and nothing for a compilation whose context is gone, so a page that
+reloads itself was measured only on its last load: simak read 39/45 while its code was at 68/70.
+`tools/v8-coverage.cjs` now takes snapshots the drive calls between phases and merges them by
+script and range, so a range counts if any compilation ran it, and it can pause on a breakpoint so
+a line that navigates away - a reload handler - is measured while it is still there. Any drive that
+reloads the page needs the snapshots; a drive that never reloads is unaffected, which is why
+tengok, munyuk and daya keep their figures after taking the same collector.
 
 ### sahut
 
@@ -151,20 +154,26 @@ figures on the runner, so a local run and a CI run agree here.
 
 ### simak
 
-Ranges 39/45: app.js 18/24 (75%), sw.js 20/20 (100%), data.js 1/1 (100%).
+Ranges 68/69: app.js 46/47, sw.js 20/20, data.js 2/2.
 
-Drives: the page's controls (star a session, open its note, type in it, Day 2, Guide, back to
-Day 1), the legacy card with saved state, the worker's fetch handler on a cache hit, a cache miss
-that is then cached, and a non-GET; then three deploys - a new worker replacing one whose cache is
-still on the device, a deploy missing a precached asset, and a deploy with no worker script.
+Drives: the page's controls (star a session, unstar it, open its note, close it, type in it, Day 2,
+Guide, back to Day 1), the legacy card with saved state, the worker's fetch handler on a cache hit,
+a cache miss that is then cached, and a non-GET; then four deploys - a new worker replacing one
+whose cache is still on the device (which reloads the page once through `controllerchange`), a
+deploy missing a precached asset, a deploy with no worker script, and a deploy whose `data.js` has
+lost the day the tabs still offer.
 
-Not driven: app.js line 136 (registration rejected) and lines 140-144 (the controllerchange
-reload). Each needs a final load in a different state from the one the controls need, so one run
-cannot hold both. Line 83 (a tab naming no day) has no route from the UI at all; the tabs are
-fixed in index.html.
+The reload handler used to carry a `swReloaded` flag with a `return` branch that no browser can
+reach; it removes its own listener before reloading instead, so the branch is gone. The missing-day
+deploy runs as its own browser, because a worker that claims the page reloads it and takes the
+guard's run with it.
 
-Next: give the harness a second page target, or take coverage between phases, so a run can hold
-both final states. The harness runs in CI: `.github/workflows/browser-coverage.yml`.
+One arm still reads zero: app.js line 83, `renderDay`'s `if (!day) return;`. It is a V8 attribution
+artefact, recorded in the repository's own `docs/coverage.md` with the evidence - a breakpoint on
+the line is hit, the block reports 1 when the coverage is taken at that pause, and 0 when it is
+taken at the end of the same run.
+
+Next: nothing on this page. The harness runs in CI: `.github/workflows/browser-coverage.yml`.
 
 ### tuju
 
