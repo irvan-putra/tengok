@@ -212,6 +212,39 @@ async function drive({ cdp, sessionId, sleep }) {
   if (/^0:00 /.test(transportSaid.clock))
     throw new Error('browser coverage: seeking left the clock at ' + JSON.stringify(transportSaid.clock));
 
+  // A second MIDI file, and a harder one: format 1 with two tracks, running status, a tempo, a time
+  // signature, a key signature and a program change. The first fixture is one track and one note, so
+  // the parser's other branches - the ones a real file from anywhere uses - never ran.
+  const richerMidi = 'TVRoZAAAAAYAAQACAGBNVHJrAAAAKwD/UQMHoSAA/1gEBAIYCAD/WQIAAQDAAACQPGRgPAAAkEBQYIBAAAD/LwBNVHJrAAAADACRMEAwgTAAAP8vAA==';
+  const droppedRicher = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const input = document.getElementById('file-input');
+      if (!input) return 'no file input';
+      const raw = atob(${JSON.stringify(richerMidi)});
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      const file = new File([bytes], 'two-tracks.mid', { type: 'audio/midi' });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+      return 'dropped';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (droppedRicher !== 'dropped') throw new Error('browser coverage: ' + droppedRicher);
+  await sleep(1800);
+  const richerSaid = await cdp.send('Runtime.evaluate', {
+    expression: `[...document.querySelectorAll('.card-title, .muted')].map((e) => e.textContent.trim()).slice(0, 12).join(' | ')`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (!/2 tracks/.test(richerSaid))
+    throw new Error('browser coverage: a two-track MIDI did not read as two tracks: ' + JSON.stringify(richerSaid));
+  if (!/C minor|C major/.test(richerSaid))
+    throw new Error('browser coverage: the key signature was not read: ' + JSON.stringify(richerSaid));
+
   // The play-along game is the other half of the page and nothing drove it: the MIDI view's
   // "Start the game" button hands the same song to the falling-notes game, which is where
   // game.js and game-core.js live. Strike a few keys while it runs so the judging path runs too.

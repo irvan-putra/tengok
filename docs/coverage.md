@@ -132,8 +132,8 @@ capability, only more of the page driven. The harness runs in CI: `.github/workf
 
 ### tengok
 
-Ranges 486/785: app.js 50/79, convert.js 27/44, game-core.js 54/87, game.js 70/118,
-midi-view.js 35/56, midi.js 55/101, sniffer.js 99/146, synth.js 28/49, viewers.js 30/54, zip.js 38/51.
+Ranges 520/808: app.js 50/79, convert.js 27/44, game-core.js 67/95, game.js 79/126,
+midi-view.js 40/57, midi.js 58/104, sniffer.js 99/146, synth.js 32/52, viewers.js 30/54, zip.js 38/51.
 
 Two passes. The first drives the page in a browser that has everything: every sniffer route, a MIDI
 file dropped through the file input, the piano roll and its transport (stop the roll that opens
@@ -161,6 +161,19 @@ The archive viewer's failure arms are driven too: a ZIP carrying a folder, an en
 entry whose checksum does not match its bytes, each of which has its own sentence in the viewer and
 each of which is a file a person can be handed. The harness throws when a sentence is not the one the
 viewer promises.
+
+A second MIDI file drives the parser's real-world branches: format 1 with two tracks, running
+status, a tempo, a time signature, a key signature and a program change. The first fixture is one
+track and one note, so everything a file from anywhere actually uses never ran.
+
+And the seven ways a MIDI file arrives broken - too short, wrong magic, unknown format, no tracks, a
+bad SMPTE division, a missing track chunk, running status with nothing running - each asserted by the
+words the person sees rather than by a function returning.
+
+The lesson of this sitting, in one line: **a fixture that is not what a person opens tests the happy
+path and calls it coverage.** The game's "Start the game" opened a picker, the ZIP sample held only
+a good entry, and the MIDI fixture was one track and one note - three times in one sitting, and each
+time the figure looked like a driven page.
 
 Not driven: the rest of midi-view.js and midi.js.
 
