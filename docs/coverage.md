@@ -132,15 +132,15 @@ capability, only more of the page driven. The harness runs in CI: `.github/workf
 
 ### tengok
 
-Ranges 450/754: app.js 46/78, convert.js 20/37, game-core.js 54/87, game.js 70/118,
-midi-view.js 35/56, midi.js 55/101, sniffer.js 99/146, synth.js 28/49, viewers.js 27/45, zip.js 16/37.
+Ranges 464/771: app.js 50/79, convert.js 27/44, game-core.js 54/87, game.js 70/118,
+midi-view.js 35/56, midi.js 55/101, sniffer.js 99/146, synth.js 28/49, viewers.js 30/54, zip.js 16/37.
 
 Two passes. The first drives the page in a browser that has everything: every sniffer route, a MIDI
 file dropped through the file input, the piano roll and its transport (stop the roll that opens
 playing, start it again, stop it, seek), the raw-bytes viewer, the play-along game (a track picked,
 the song started, keys struck while it runs, pause and resume, the final card, Play again, Restart,
-Back), the ZIP sample's listing with one entry opened in memory, and the Convert card twice - a text
-file saved as another encoding, an audio file saved as WAV.
+Back), the ZIP sample's listing with one entry opened in memory, and the Convert card three times - a text
+file saved as another encoding, an audio file saved as WAV, an image saved as another format.
 
 The second pass is a browser without Web Audio: both AudioContext constructors are deleted before
 the page's scripts load, the MIDI sample is opened and Play is pressed, and the page has to say
@@ -157,10 +157,9 @@ the label back on Play, which reads exactly like a roll that will not start. It 
 Pause is there within 50 ms - so the transport drive polls for it and asserts on the clock moving
 after a seek, not on the label.
 
-Not driven: the image conversion path (needs an image fixture the harness does not carry) and the
-rest of midi-view.js and midi.js.
+Not driven: the rest of midi-view.js and midi.js.
 
-Next: the image conversion, then midi.js and midi-view.js again.
+Next: midi.js and midi-view.js again, then the two cards the sniffer offers that still read low.
 
 ### simak
 
