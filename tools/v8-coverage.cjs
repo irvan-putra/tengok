@@ -325,4 +325,4 @@ async function collect({
   }
 }
 
-module.exports = { collect };
+module.exports = { collect, mergeEntries };

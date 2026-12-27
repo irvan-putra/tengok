@@ -132,31 +132,35 @@ capability, only more of the page driven. The harness runs in CI: `.github/workf
 
 ### tengok
 
-Ranges 419/703: app.js 45/76, convert.js 20/37, game-core.js 54/87, game.js 70/118,
-midi-view.js 23/43, midi.js 39/82, sniffer.js 99/133, synth.js 27/46, viewers.js 26/44, zip.js 16/37.
+Ranges 450/754: app.js 46/78, convert.js 20/37, game-core.js 54/87, game.js 70/118,
+midi-view.js 35/56, midi.js 55/101, sniffer.js 99/146, synth.js 28/49, viewers.js 27/45, zip.js 16/37.
 
-Drives: every sniffer route (magic bytes, declared MIME, extension, text head, unplaceable), a MIDI
+Two passes. The first drives the page in a browser that has everything: every sniffer route, a MIDI
 file dropped through the file input, the piano roll and its transport (stop the roll that opens
-playing, start it again, stop it, then seek), the synth's play path, the raw-bytes viewer on a
-second file the sniffer cannot place, the play-along game properly (a track picked from the picker,
-the song started, keys struck while it runs, the pause and the resume, the final card, Play again,
-Restart, Back), the ZIP sample's listing with one entry opened in memory, and the Convert card twice
-- a text file saved as another encoding and an audio file saved as WAV.
+playing, start it again, stop it, seek), the raw-bytes viewer, the play-along game (a track picked,
+the song started, keys struck while it runs, pause and resume, the final card, Play again, Restart,
+Back), the ZIP sample's listing with one entry opened in memory, and the Convert card twice - a text
+file saved as another encoding, an audio file saved as WAV.
+
+The second pass is a browser without Web Audio: both AudioContext constructors are deleted before
+the page's scripts load, the MIDI sample is opened and Play is pressed, and the page has to say
+"This browser has no Web Audio support." and leave the transport on Play. That sentence is real and
+a person meets it; nothing in the first pass could ever reach it. The two passes are merged by
+script and range, so a range counts if either browser ran it - which is why every denominator moved
+again when the second pass arrived.
 
 Two traps are worth naming, both the same shape. "Start the game" opens the track picker, not the
 board, so with no track picked there was no song clock, no falling note and no judging, and
 game-core.js read 3/40 while eight key strikes scored nothing. And the fixture song is under a
 second long: pressing Play and looking for Pause a second later finds the roll already finished and
 the label back on Play, which reads exactly like a roll that will not start. It does start - the
-Pause is there within 50 ms - so the transport drive polls for it instead of sleeping. A short
-fixture makes "it never started" and "it already ended" look the same; check the clock, not the
-label.
+Pause is there within 50 ms - so the transport drive polls for it and asserts on the clock moving
+after a seek, not on the label.
 
-Not driven: the no-Web-Audio card (a browser without an AudioContext, which needs a second pass with
-the constructors removed before the page's scripts run), the image conversion path (needs an image
-fixture the harness does not carry), and the rest of midi-view.js.
+Not driven: the image conversion path (needs an image fixture the harness does not carry) and the
+rest of midi-view.js and midi.js.
 
-Next: the no-Web-Audio card, then the image conversion.
+Next: the image conversion, then midi.js and midi-view.js again.
 
 ### simak
 
