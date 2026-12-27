@@ -33,6 +33,10 @@ jobs:
         # Chrome is on the runner image and the harness finds it; the CDP client is Node's own
         # WebSocket, so there is nothing to install.
         run: node tools/browser-coverage.cjs
+      - name: Gate the figure at every range covered
+        # Not a threshold: the report has to say every range its functions reported was covered, or
+        # the job fails. A missing report is a failure too, not "not measured yet".
+        run: python3 tools/browser-coverage-gate.py coverage-browser.json
       - name: Keep the figure this run measured
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
