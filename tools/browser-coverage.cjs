@@ -291,6 +291,69 @@ async function drive({ cdp, sessionId, sleep }) {
     return true;
   })()`);
   await sleep(1000);
+
+  // The archive viewer: the page's own ZIP sample, its listing, and one entry opened in memory.
+  // A ZIP is the one viewer the sniffer offers that nothing opened.
+  await clickButton('ZIP archive');
+  await sleep(1500);
+  const zipTitle = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const t = [...document.querySelectorAll('.card-title')].map((e) => e.textContent).join(' | ');
+      return t;
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (!/ZIP contents/.test(zipTitle))
+    throw new Error('browser coverage: the ZIP sample opened no listing; the page says ' + JSON.stringify(zipTitle));
+  const openedEntry = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const b = [...document.querySelectorAll('button')].find((el) => el.textContent.includes('Open: '));
+      if (!b) return 'no entry to open';
+      b.click();
+      return 'clicked';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (openedEntry !== 'clicked')
+    throw new Error('browser coverage: the ZIP listing has no entry to open (' + openedEntry + ')');
+  await sleep(1500);
+
+  // The Convert card under a viewer: a text file saved as another encoding, and an audio file saved
+  // as WAV. Both are whole conversions the page offers and nothing drove.
+  const convertOne = async (sample, label) => {
+    await clickButton(sample);
+    await sleep(1500);
+    const said = await cdp.send('Runtime.evaluate', {
+      expression: `(() => {
+        const b = [...document.querySelectorAll('button')].find((el) => el.textContent.includes(${JSON.stringify(label)}));
+        if (!b) return 'no ' + ${JSON.stringify(label)} + ' control';
+        b.click();
+        return 'clicked';
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, sessionId).then((r) => r.result.value);
+    if (said !== 'clicked') throw new Error('browser coverage: ' + said);
+    await sleep(2000);
+    const status = await cdp.send('Runtime.evaluate', {
+      expression: `(() => {
+        const line = [...document.querySelectorAll('.card .muted')]
+          .map((e) => e.textContent.trim())
+          .filter((t) => /^(Saved |Could not convert)/.test(t));
+        return line.join(' | ');
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    }, sessionId).then((r) => r.result.value);
+    if (!status) throw new Error('browser coverage: ' + label + ' said nothing after the click');
+    if (status.startsWith('Could not convert'))
+      throw new Error('browser coverage: ' + label + ' failed: ' + status);
+    return status;
+  };
+  await convertOne('text', 'Save as ');
+  await convertOne('audio', 'Save as WAV');
 }
 
 async function main() {

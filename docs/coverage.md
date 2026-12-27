@@ -132,26 +132,27 @@ capability, only more of the page driven. The harness runs in CI: `.github/workf
 
 ### tengok
 
-Ranges 353/621: app.js 21/57, convert.js 2/14, game-core.js 54/87, game.js 70/118,
-midi-view.js 21/42, midi.js 39/82, sniffer.js 98/132, synth.js 27/46, viewers.js 19/36, zip.js 2/7.
+Ranges 417/702: app.js 45/76, convert.js 20/37, game-core.js 54/87, game.js 70/118,
+midi-view.js 21/42, midi.js 39/82, sniffer.js 99/133, synth.js 27/46, viewers.js 26/44, zip.js 16/37.
 
 Drives: every sniffer route (magic bytes, declared MIME, extension, text head, unplaceable), a MIDI
 file dropped through the file input, the piano roll, the synth's play path, the raw-bytes viewer on
-a second file the sniffer cannot place, and the play-along game properly: a track picked from the
-picker, the song started, keys struck while it runs, the pause and the resume, the final card when
-the song runs out, Play again, Restart and Back to the viewer.
+a second file the sniffer cannot place, the play-along game properly (a track picked from the
+picker, the song started, keys struck while it runs, the pause and the resume, the final card, Play
+again, Restart, Back), the ZIP sample's listing with one entry opened in memory, and the Convert
+card twice - a text file saved as another encoding and an audio file saved as WAV.
 
-That last one is what was missing. The harness used to press "Start the game" and then strike keys,
-but that button opens the track picker, not the board: no track means no song clock, no falling
-note and no judging, so game-core.js read 3/40 with eight key strikes that could not score. A track
-has to be picked first. The harness now throws when the picker, the board, Start, Restart or Back is
-not there, and reads the final card's text rather than assuming it appeared.
+Two of those were drives that could not work rather than code nobody had written. "Start the game"
+opens the track picker, not the board, so with no track picked there was no song clock, no falling
+note and no judging, and game-core.js read 3/40 while eight key strikes scored nothing. And the
+archive viewer and the conversion cards were never opened at all. The harness now throws when the
+picker, the board, a game control, the ZIP listing or a Save as button is missing, and reads the
+page's own "Saved ..." line rather than assuming the conversion ran.
 
-Not driven: the convert cards (convert.js 2/14), the zip viewer (zip.js 2/7), and the MIDI view's
-own halves beyond the piano roll (midi-view.js 21/42). All three are reachable from the page.
+Not driven: the MIDI view's own halves beyond the piano roll (midi-view.js 21/42) and the image
+conversion path, which needs an image fixture the harness does not carry.
 
-Next: convert.js and zip.js, in that order - both are whole viewers the sniffer already offers and
-nothing opens.
+Next: midi-view.js, then the image conversion.
 
 ### simak
 
