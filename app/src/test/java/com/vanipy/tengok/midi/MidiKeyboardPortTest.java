@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLog;
 import org.robolectric.shadows.ShadowLooper;
 
 import java.io.IOException;
@@ -76,8 +77,14 @@ public class MidiKeyboardPortTest {
         Service s = new Service();
         List<String> heard = new ArrayList<>();
         MidiKeyboard keyboard = new MidiKeyboard((p, v) -> heard.add(p + "@" + v), s.manager);
+        ShadowLog.clear();
         keyboard.open();
         assertNotNull("the port is connected to the keyboard's receiver", s.connected);
+        boolean logged = false;
+        for (ShadowLog.LogItem item : ShadowLog.getLogsForTag("tengok")) {
+            if (item.msg != null && item.msg.startsWith("TENGOK-GAME-MIDI keyboard connected")) logged = true;
+        }
+        assertTrue("the connect is said in the diagnostic log", logged);
         byte[] bytes = {(byte) 0x90, 60, 100};
         s.connected.onSend(bytes, 0, bytes.length, 0);
         ShadowLooper.idleMainLooper();
