@@ -182,13 +182,13 @@ with a V8 client, against a build.
 
 Next: review (40/61) - the harness reaches the tool but not its second half.
 
-### aiq
+### gasing
 
 Ranges 91/108: App.tsx 19/24, Diagrams.tsx 59/65, QuantumScene.tsx 12/15, index.tsx 1/4, with
 three.js measured under SwiftShader. The harness is tools/coverage.mjs against the Vite dev
 server.
 
-The page it measures is not deployed: vanipy.com/aiq/ answers 404 and no pages workflow exists, so
+The page it measures is not deployed: vanipy.com/gasing/ answers 404 and no pages workflow exists, so
 the harness measures a page nobody can open. Issue #1 records that.
 
 Next: index.tsx (1/4) and App.tsx (19/24); the deploy question is separate and belongs to Irvan.
