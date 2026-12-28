@@ -14,6 +14,11 @@ permissions:
 
 jobs:
   coverage:
+    # Two runs finishing together used to race for coverage-history.json; one
+    # writer at a time, so the second waits instead of losing its point.
+    concurrency:
+      group: coverage-record-${{ github.repository }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
