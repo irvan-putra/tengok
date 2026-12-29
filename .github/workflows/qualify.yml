@@ -28,6 +28,19 @@ jobs:
       - run: chmod +x ./gradlew
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Keep the unit test report
+        # always(): a failing test is the one whose report matters, and the step
+        # that used to carry it sat at the end of the job where a failure skipped
+        # it. On 2026-12-29 a ConvertPanelTest failure left no XML at all, so the
+        # assertion's own message was never captured and the failure could not be
+        # read (the same shape as bidik's unit-check).
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify launcher icon matches the app version
         run: |
           set -euo pipefail
