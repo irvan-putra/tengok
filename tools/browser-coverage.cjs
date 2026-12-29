@@ -505,6 +505,35 @@ async function drive({ cdp, sessionId, sleep }) {
   if (!/limited to 32 MB archives/.test(bigSaid))
     throw new Error('browser coverage: a 33 MB ZIP read as ' + JSON.stringify(bigSaid));
 
+  // A name from before UTF-8: one byte above 127 with the UTF-8 flag clear, which the viewer reads
+  // through the legacy code page. Old archives carry these, and the name has to come out readable.
+  const legacyZip = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const input = document.getElementById('file-input');
+      if (!input) return 'no file input';
+      const raw = atob('UEsDBBQAAAAAAAAAAACGphA2BQAAAAUAAAABAAAAgmhlbGxvUEsBAhQAFAAAAAAAAAAAAIamEDYFAAAABQAAAAEAAAAAAAAAAAAAAAAAAAAAAIJQSwUGAAAAAAEAAQAvAAAAJAAAAAAA');
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+      const file = new File([bytes], 'legacy.zip', { type: 'application/zip' });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+      return 'dropped';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (legacyZip !== 'dropped') throw new Error('browser coverage: ' + legacyZip);
+  await sleep(1500);
+  const legacyRows = await cdp.send('Runtime.evaluate', {
+    expression: `[...document.querySelectorAll('.zip-entry')].map((r) => r.textContent.trim()).join(' | ')`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (!/Open: é/.test(legacyRows))
+    throw new Error('browser coverage: a legacy-encoded name read as ' + JSON.stringify(legacyRows));
+
   // The Convert card under a viewer: a text file saved as another encoding, and an audio file saved
   // as WAV. Both are whole conversions the page offers and nothing drove.
   const convertOne = async (sample, label) => {
