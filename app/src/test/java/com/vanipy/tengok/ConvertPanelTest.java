@@ -106,6 +106,34 @@ public class ConvertPanelTest {
         return i;
     }
 
+    /**
+     * Waits until the status text says what the test expects, draining the main
+     * looper while it waits.
+     *
+     * A background target converts on its own thread ("tengok-convert") and posts
+     * the status back with runOnUiThread, so idling the looper can finish before
+     * that thread does. On 2026-12-29 this test read the status after one settle()
+     * and asserted on it; the fix is to wait for the text rather than to lengthen
+     * settle(), and to keep the whole status in the failure message so the next
+     * failure names itself.
+     */
+    private static String awaitStatus(View card, String contains, long millis) {
+        long deadline = System.currentTimeMillis() + millis;
+        String text = "";
+        while (System.currentTimeMillis() < deadline) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            text = statusOf(card).getText().toString();
+            if (text.contains(contains)) return text;
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return text;
+    }
+
     private static void settle() {
         for (int i = 0; i < 200; i++) {
             org.robolectric.shadows.ShadowLooper.idleMainLooper();
@@ -528,8 +556,8 @@ public class ConvertPanelTest {
         Shadows.shadowOf(host.getContentResolver()).registerOutputStream(dest,
                 new ByteArrayOutputStream());
         panel.onDestination(ConvertPanel.REQ_CREATE, Activity.RESULT_OK, result(dest));
-        settle();
-        assertTrue(statusOf(card).getText().toString(),
-                statusOf(card).getText().toString().contains("encoder refused"));
+        String said = awaitStatus(card, "encoder refused", 5000);
+        assertTrue("the status never mentioned the refusal: " + said,
+                said.contains("encoder refused"));
     }
 }
