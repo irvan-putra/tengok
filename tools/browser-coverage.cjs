@@ -443,6 +443,68 @@ async function drive({ cdp, sessionId, sleep }) {
   if (!/checksum check failed/.test(corrupt))
     throw new Error('browser coverage: an entry with a bad checksum said ' + JSON.stringify(corrupt));
 
+  // An archive with nothing in it: a real file to be handed, and the viewer has its own sentence
+  // for it rather than an empty card that looks broken.
+  const emptyZip = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const input = document.getElementById('file-input');
+      if (!input) return 'no file input';
+      // the end-of-central-directory record alone, which is a ZIP with no entries
+      const bytes = new Uint8Array([0x50, 0x4b, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      const file = new File([bytes], 'empty.zip', { type: 'application/zip' });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+      return 'dropped';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (emptyZip !== 'dropped') throw new Error('browser coverage: ' + emptyZip);
+  await sleep(1500);
+  const emptySaid = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const card = [...document.querySelectorAll('.card')].find((el) => /ZIP contents/.test(el.textContent));
+      return card ? card.textContent.trim() : 'no ZIP card';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (!/0 entries/.test(emptySaid) || !/This ZIP is empty\./.test(emptySaid))
+    throw new Error('browser coverage: an empty ZIP read as ' + JSON.stringify(emptySaid));
+
+  // An archive past the viewer's limit: a person can hand the page a big one, and it says so
+  // rather than reading a third of a gigabyte into memory.
+  const bigZip = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const input = document.getElementById('file-input');
+      if (!input) return 'no file input';
+      const bytes = new Uint8Array(33 * 1024 * 1024);
+      bytes[0] = 0x50; bytes[1] = 0x4b; bytes[2] = 0x03; bytes[3] = 0x04;
+      const file = new File([bytes], 'big.zip', { type: 'application/zip' });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change'));
+      return 'dropped';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (bigZip !== 'dropped') throw new Error('browser coverage: ' + bigZip);
+  await sleep(1500);
+  const bigSaid = await cdp.send('Runtime.evaluate', {
+    expression: `(() => {
+      const card = [...document.querySelectorAll('.card')].find((el) => /ZIP/.test(el.textContent));
+      return card ? card.textContent.trim() : 'no ZIP card';
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  }, sessionId).then((r) => r.result.value);
+  if (!/limited to 32 MB archives/.test(bigSaid))
+    throw new Error('browser coverage: a 33 MB ZIP read as ' + JSON.stringify(bigSaid));
+
   // The Convert card under a viewer: a text file saved as another encoding, and an audio file saved
   // as WAV. Both are whole conversions the page offers and nothing drove.
   const convertOne = async (sample, label) => {

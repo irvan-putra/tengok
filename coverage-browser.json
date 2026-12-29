@@ -1,7 +1,7 @@
 {
  "scripts": [
   {
-   "url": "http://127.0.0.1:34725/js/sniffer.js?v=6c7334db",
+   "url": "http://127.0.0.1:35475/js/sniffer.js?v=6c7334db",
    "scriptId": "4",
    "functions": [
     {
@@ -38,7 +38,7 @@
       {
        "startOffset": 447,
        "endOffset": 2396,
-       "count": 31
+       "count": 33
       },
       {
        "startOffset": 495,
@@ -48,22 +48,27 @@
       {
        "startOffset": 507,
        "endOffset": 528,
-       "count": 30
+       "count": 32
       },
       {
        "startOffset": 528,
        "endOffset": 544,
-       "count": 4
+       "count": 6
       },
       {
        "startOffset": 545,
        "endOffset": 636,
-       "count": 4
+       "count": 6
+      },
+      {
+       "startOffset": 561,
+       "endOffset": 574,
+       "count": 5
       },
       {
        "startOffset": 576,
        "endOffset": 605,
-       "count": 0
+       "count": 1
       },
       {
        "startOffset": 606,
@@ -73,7 +78,7 @@
       {
        "startOffset": 638,
        "endOffset": 649,
-       "count": 4
+       "count": 6
       },
       {
        "startOffset": 649,
@@ -752,7 +757,7 @@
       {
        "startOffset": 4737,
        "endOffset": 4894,
-       "count": 29
+       "count": 31
       },
       {
        "startOffset": 4803,
@@ -779,8 +784,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/midi.js?v=755b991b",
-   "scriptId": "5",
+   "url": "http://127.0.0.1:35475/js/midi.js?v=755b991b",
+   "scriptId": "6",
    "functions": [
     {
      "functionName": "",
@@ -1431,8 +1436,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/game-core.js?v=0d579b12",
-   "scriptId": "6",
+   "url": "http://127.0.0.1:35475/js/game-core.js?v=0d579b12",
+   "scriptId": "10",
    "functions": [
     {
      "functionName": "",
@@ -2158,8 +2163,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/synth.js?v=0fc106b2",
-   "scriptId": "7",
+   "url": "http://127.0.0.1:35475/js/synth.js?v=0fc106b2",
+   "scriptId": "12",
    "functions": [
     {
      "functionName": "",
@@ -2424,7 +2429,7 @@
       {
        "startOffset": 6154,
        "endOffset": 7168,
-       "count": 18
+       "count": 19
       },
       {
        "startOffset": 6277,
@@ -2439,7 +2444,7 @@
       {
        "startOffset": 6361,
        "endOffset": 6455,
-       "count": 17
+       "count": 18
       },
       {
        "startOffset": 6455,
@@ -2464,7 +2469,7 @@
       {
        "startOffset": 7110,
        "endOffset": 7167,
-       "count": 17
+       "count": 18
       }
      ]
     },
@@ -2556,8 +2561,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/viewers.js?v=58098059",
-   "scriptId": "8",
+   "url": "http://127.0.0.1:35475/js/viewers.js?v=58098059",
+   "scriptId": "13",
    "functions": [
     {
      "functionName": "",
@@ -2593,17 +2598,17 @@
       {
        "startOffset": 486,
        "endOffset": 648,
-       "count": 490
+       "count": 561
       },
       {
        "startOffset": 568,
        "endOffset": 586,
-       "count": 489
+       "count": 560
       },
       {
        "startOffset": 613,
        "endOffset": 634,
-       "count": 375
+       "count": 441
       }
      ]
     },
@@ -2614,7 +2619,7 @@
       {
        "startOffset": 650,
        "endOffset": 949,
-       "count": 26
+       "count": 28
       },
       {
        "startOffset": 693,
@@ -2624,12 +2629,27 @@
       {
        "startOffset": 735,
        "endOffset": 754,
-       "count": 21
+       "count": 22
       },
       {
        "startOffset": 754,
+       "endOffset": 781,
+       "count": 6
+      },
+      {
+       "startOffset": 781,
        "endOffset": 821,
        "count": 5
+      },
+      {
+       "startOffset": 821,
+       "endOffset": 898,
+       "count": 1
+      },
+      {
+       "startOffset": 898,
+       "endOffset": 948,
+       "count": 0
       },
       {
        "startOffset": 821,
@@ -2726,7 +2746,7 @@
     },
     {
      "functionName": "errorCard",
-     "isBlockCoverage": false,
+     "isBlockCoverage": true,
      "ranges": [
       {
        "startOffset": 2371,
@@ -3018,8 +3038,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/convert.js?v=fbea8dcf",
-   "scriptId": "9",
+   "url": "http://127.0.0.1:35475/js/convert.js?v=fbea8dcf",
+   "scriptId": "5",
    "functions": [
     {
      "functionName": "",
@@ -3352,8 +3372,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/midi-view.js?v=0d9e899f",
-   "scriptId": "10",
+   "url": "http://127.0.0.1:35475/js/midi-view.js?v=0d9e899f",
+   "scriptId": "9",
    "functions": [
     {
      "functionName": "",
@@ -3745,8 +3765,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/game.js?v=4e14173c",
-   "scriptId": "11",
+   "url": "http://127.0.0.1:35475/js/game.js?v=4e14173c",
+   "scriptId": "7",
    "functions": [
     {
      "functionName": "",
@@ -4615,8 +4635,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/zip.js?v=c23544f2",
-   "scriptId": "12",
+   "url": "http://127.0.0.1:35475/js/zip.js?v=c23544f2",
+   "scriptId": "8",
    "functions": [
     {
      "functionName": "",
@@ -4652,7 +4672,7 @@
       {
        "startOffset": 141,
        "endOffset": 2727,
-       "count": 5
+       "count": 6
       },
       {
        "startOffset": 213,
@@ -4683,7 +4703,7 @@
       {
        "startOffset": 316,
        "endOffset": 341,
-       "count": 96
+       "count": 102
       }
      ]
     },
@@ -4694,7 +4714,7 @@
       {
        "startOffset": 349,
        "endOffset": 374,
-       "count": 81
+       "count": 84
       }
      ]
     },
@@ -4705,7 +4725,7 @@
       {
        "startOffset": 378,
        "endOffset": 446,
-       "count": 90
+       "count": 97
       },
       {
        "startOffset": 419,
@@ -4826,17 +4846,27 @@
       {
        "startOffset": 5168,
        "endOffset": 7481,
-       "count": 2
+       "count": 4
       },
       {
        "startOffset": 5445,
        "endOffset": 5506,
-       "count": 0
+       "count": 1
+      },
+      {
+       "startOffset": 5506,
+       "endOffset": 5624,
+       "count": 3
       },
       {
        "startOffset": 5624,
        "endOffset": 5631,
        "count": 0
+      },
+      {
+       "startOffset": 5631,
+       "endOffset": 5738,
+       "count": 3
       },
       {
        "startOffset": 5738,
@@ -4846,17 +4876,17 @@
       {
        "startOffset": 5749,
        "endOffset": 5761,
-       "count": 1
+       "count": 2
       },
       {
        "startOffset": 5964,
        "endOffset": 6023,
-       "count": 0
+       "count": 1
       },
       {
-       "startOffset": 6076,
-       "endOffset": 7009,
-       "count": 4
+       "startOffset": 6023,
+       "endOffset": 6076,
+       "count": 3
       },
       {
        "startOffset": 6164,
@@ -4914,9 +4944,14 @@
        "count": 2
       },
       {
+       "startOffset": 7009,
+       "endOffset": 7387,
+       "count": 3
+      },
+      {
        "startOffset": 7387,
        "endOffset": 7479,
-       "count": 0
+       "count": 1
       }
      ]
     },
@@ -4927,7 +4962,7 @@
       {
        "startOffset": 5369,
        "endOffset": 5396,
-       "count": 2
+       "count": 4
       }
      ]
     },
@@ -4960,8 +4995,8 @@
    ]
   },
   {
-   "url": "http://127.0.0.1:34725/js/app.js?v=ffde8a10",
-   "scriptId": "13",
+   "url": "http://127.0.0.1:35475/js/app.js?v=ffde8a10",
+   "scriptId": "11",
    "functions": [
     {
      "functionName": "",
@@ -5002,12 +5037,12 @@
       {
        "startOffset": 641,
        "endOffset": 799,
-       "count": 10
+       "count": 12
       },
       {
        "startOffset": 731,
        "endOffset": 797,
-       "count": 8
+       "count": 10
       },
       {
        "startOffset": 751,
@@ -5045,7 +5080,7 @@
       {
        "startOffset": 1053,
        "endOffset": 1078,
-       "count": 8
+       "count": 10
       }
      ]
     },
@@ -5078,7 +5113,7 @@
       {
        "startOffset": 1217,
        "endOffset": 1372,
-       "count": 9
+       "count": 11
       }
      ]
     },
@@ -5089,7 +5124,7 @@
       {
        "startOffset": 1374,
        "endOffset": 1744,
-       "count": 9
+       "count": 11
       },
       {
        "startOffset": 1483,
@@ -5121,7 +5156,7 @@
       {
        "startOffset": 2065,
        "endOffset": 2898,
-       "count": 19
+       "count": 23
       },
       {
        "startOffset": 2149,
@@ -5131,17 +5166,17 @@
       {
        "startOffset": 2551,
        "endOffset": 2770,
-       "count": 92
+       "count": 134
       },
       {
        "startOffset": 2614,
        "endOffset": 2625,
-       "count": 18
+       "count": 22
       },
       {
        "startOffset": 2626,
        "endOffset": 2630,
-       "count": 74
+       "count": 112
       },
       {
        "startOffset": 2662,
@@ -5151,7 +5186,7 @@
       {
        "startOffset": 2770,
        "endOffset": 2897,
-       "count": 92
+       "count": 134
       }
      ]
     },
@@ -5195,7 +5230,7 @@
       {
        "startOffset": 3129,
        "endOffset": 3722,
-       "count": 14
+       "count": 16
       },
       {
        "startOffset": 3193,
@@ -5205,7 +5240,7 @@
       {
        "startOffset": 3517,
        "endOffset": 3689,
-       "count": 10
+       "count": 12
       },
       {
        "startOffset": 3193,
@@ -5221,7 +5256,7 @@
       {
        "startOffset": 3724,
        "endOffset": 5930,
-       "count": 10
+       "count": 12
       },
       {
        "startOffset": 3807,
@@ -5236,7 +5271,7 @@
       {
        "startOffset": 4389,
        "endOffset": 4562,
-       "count": 2
+       "count": 4
       },
       {
        "startOffset": 4435,
@@ -5532,7 +5567,7 @@
       {
        "startOffset": 8721,
        "endOffset": 8781,
-       "count": 4
+       "count": 6
       }
      ]
     },
@@ -5616,8 +5651,8 @@
   },
   {
    "file": "docs/js/sniffer.js",
-   "covered": 99,
-   "total": 146
+   "covered": 101,
+   "total": 147
   },
   {
    "file": "docs/js/synth.js",
@@ -5626,13 +5661,13 @@
   },
   {
    "file": "docs/js/viewers.js",
-   "covered": 30,
-   "total": 54
+   "covered": 32,
+   "total": 57
   },
   {
    "file": "docs/js/zip.js",
-   "covered": 38,
-   "total": 51
+   "covered": 44,
+   "total": 54
   }
  ]
 }
