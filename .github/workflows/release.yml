@@ -35,7 +35,7 @@ jobs:
     # patuh pre-publish source gate: package, version format, label,
     # permission/license drift, family icon geometry, badge reads the
     # candidate version. A failure stops the release before anything builds.
-    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@ccab430a7d5dc8938b6545cac945903e8e5c59a1
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@556fa7d820930e712f4ea5cef90dc1962a7d092a
     with:
       app: tengok
       published: false
@@ -126,7 +126,7 @@ jobs:
     # patuh checks the built APK's actual bytes (packaged icon badge) before
     # anything is published. This is the preventive boundary.
     needs: release
-    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@ccab430a7d5dc8938b6545cac945903e8e5c59a1
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@556fa7d820930e712f4ea5cef90dc1962a7d092a
     with:
       app: tengok
       published: false
@@ -177,7 +177,7 @@ jobs:
     # The kaji gallery card is updated by the release owner right after
     # publish; re-run this job once the card matches.
     needs: publish
-    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@ccab430a7d5dc8938b6545cac945903e8e5c59a1
+    uses: irvan-putra/patuh/.github/workflows/release-gate.yml@556fa7d820930e712f4ea5cef90dc1962a7d092a
     with:
       app: tengok
       published: true
