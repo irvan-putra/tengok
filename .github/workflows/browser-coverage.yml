@@ -24,6 +24,11 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The checks only read the tree, so the checkout keeps no credentials in it. This was
+          # written on the run step below, where GitHub rejects it: a run step has no inputs, so
+          # the whole workflow file failed to parse and every push created a run with no jobs.
+          persist-credentials: false
       # The browser these checks drive is the runner image's, and a different Chrome compiles
       # the same source into a different number of ranges: denting's saved-state measured
       # 1088/2560 on one box and 972/2394 on the runner, same twelve scripts, which moved the
@@ -31,8 +36,6 @@ jobs:
       # browser that produced it.
       - name: The browser these checks will drive
         run: google-chrome --version
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
