@@ -120,6 +120,24 @@ def wait_present(text, exact=False, tries=8):
     return False
 
 
+def wait_front(seconds=90):
+    # am start returns before the activity owns the window, and on a freshly
+    # booted emulator the launcher (or its ANR dialog) can keep the focus for a
+    # while. Read the focused window instead of assuming the app is up, and say
+    # which window was in front when it never is.
+    for _ in range(seconds):
+        out = adb("shell", "dumpsys", "window", "displays").stdout.decode("utf-8", "replace")
+        focus = next((l for l in out.splitlines() if "mCurrentFocus" in l), "")
+        if PKG in focus:
+            return True
+        time.sleep(1)
+    out = adb("shell", "dumpsys", "window", "displays").stdout.decode("utf-8", "replace")
+    focus = next((l.strip() for l in out.splitlines() if "mCurrentFocus" in l), "(no mCurrentFocus line)")
+    shot("FAILED-front")
+    print("APP NEVER CAME TO THE FRONT:", focus)
+    sys.exit(1)
+
+
 def wait_picker(filename):
     for _ in range(12):
         if present(filename):
@@ -212,7 +230,8 @@ adb("shell", "pm", "clear", PKG)
 
 # ---- home ----
 adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
-time.sleep(2)
+wait_front()
+time.sleep(1)
 need("Open a file")
 need("no permissions")
 shot("01-home")
