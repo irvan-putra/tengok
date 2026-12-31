@@ -928,6 +928,24 @@
    "lines": 100.0,
    "lines_covered": 4913,
    "lines_total": 4913
+  },
+  {
+   "run_id": "53001551481",
+   "run_at": "2026-12-31T17:06:52Z",
+   "statements": 100.0,
+   "statements_covered": 30464,
+   "statements_total": 30464,
+   "branches": 100.0,
+   "branches_covered": 2806,
+   "branches_total": 2806,
+   "functions": 100.0,
+   "functions_covered": 648,
+   "functions_total": 648,
+   "lines": 100.0,
+   "lines_covered": 4913,
+   "lines_total": 4913,
+   "commit": "ded39c4bbc7994353848ef64b01fe57ed42e255b",
+   "tree": "d78a3d4f73907454855ca0bd10c605578237f9e4"
   }
  ]
 }
