@@ -101,8 +101,6 @@ Tracked as issue #8.
 - [#9 Edit the roll and save a new .mid, without breaking read-only](https://github.com/irvan-putra/tengok/issues/9)
 - [#12 A small byte-order-marked SVG opens as hex](https://github.com/irvan-putra/tengok/issues/12)
 - [#13 Collect coverage from a real browser: Web MIDI and audio only exist in a browser](https://github.com/irvan-putra/tengok/issues/13)
-- [#14 Mutation testing: the gate, the weekly run and the first measurement](https://github.com/irvan-putra/tengok/issues/14)
-- [#15 Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/tengok/issues/15)
 - [#16 The six coverage decisions: what the code does now, and the two patches this round added](https://github.com/irvan-putra/tengok/issues/16)
 - [#17 OfficeText: the six sheet measurements, and the cell cap that cuts silently](https://github.com/irvan-putra/tengok/issues/17)
 - [#18 Browser coverage gate: ten files below every range covered](https://github.com/irvan-putra/tengok/issues/18)
