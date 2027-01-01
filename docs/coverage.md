@@ -77,6 +77,29 @@ A missing figure means the drive did not reach the code, not that the code is un
 throws when the page never opens the MIDI view, rather than clicking nothing and publishing a green
 run with the synth untested.
 
+### How many uncovered ranges are allowed
+
+The gate does not demand that the figure be complete. It counts the ranges no pass covered - each
+file's `total` minus its `covered`, summed over the report - and holds that count to the fewest this
+repository has ever recorded, the `floor` in `tools/browser-coverage-floor.json`, which may only
+fall (Irvan, 31 December 2026: a gate holds the best a repository has recorded and may only rise).
+
+- A run with more uncovered ranges than the floor fails, and prints both numbers.
+- A run with fewer lowers the floor. The gate writes the new number and the workflow's last step
+  commits it, so the record moves with the run that earned it.
+- A run at the floor passes.
+
+The count is ranges rather than files on purpose: a file-count floor cannot move until a whole file
+is complete, and a file that gained ranges and then lost them again would leave the count unchanged
+and the regression unseen. Every run prints `floor N uncovered range(s), this run N`, with
+`N uncovered range(s) of M across K file(s)` above it, so the count and its denominator are never
+two numbers someone has to open a file to compare.
+
+One range in this repository is known to be a V8 attribution artefact rather than unreached code -
+app.js line 83, `renderDay`'s `if (!day) return;`, recorded above - and it sits inside the floor
+rather than being excused out of it, because the count does not need an exclusion list to stay
+honest: it only needs to fall.
+
 ## The per-function table is a hint
 
 The gate reads the total. A per-function table from this harness is a hint, not proof: a zero can

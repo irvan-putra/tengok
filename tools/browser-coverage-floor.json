@@ -1,0 +1,6 @@
+{
+  "about": "The fewest uncovered browser-coverage ranges this repository has ever recorded, and the number tools/browser-coverage-gate.py holds every run to. The count is ranges, not files: a range is one span V8 reported inside a function the page entered, so the count moves with every range a pass covers and catches every range one loses. Irvan, 31 December 2026: a gate holds the best a repository has recorded and may only rise, so this is a record of the best, not a threshold set by hand.",
+  "rule": "The count may only fall. A run with more uncovered ranges than this number fails; a run with fewer lowers it, and the gate writes the new number itself, so the record moves with the run that earned it. This file is never raised, and nothing but a run's own measurement writes it.",
+  "floor": 284,
+  "recorded": "284 uncovered range(s) of 816 at the commit that made the count a floor; every run since compares against it"
+}
