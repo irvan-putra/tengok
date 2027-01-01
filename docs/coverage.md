@@ -91,9 +91,16 @@ fall (Irvan, 31 December 2026: a gate holds the best a repository has recorded a
 
 The count is ranges rather than files on purpose: a file-count floor cannot move until a whole file
 is complete, and a file that gained ranges and then lost them again would leave the count unchanged
-and the regression unseen. Every run prints `floor N uncovered range(s), this run N`, with
-`N uncovered range(s) of M across K file(s)` above it, so the count and its denominator are never
+and the regression unseen. Every run prints the floor, the tolerance and this run's count together, with
+`N uncovered range(s) of M across K file(s)` above them, so the count and its denominator are never
 two numbers someone has to open a file to compare.
+
+The count is judged at its floor plus a tolerance, and the tolerance is derived rather than picked:
+it is the widest spread ever seen between two runs of one source, where the source is a hash of the
+blobs the run measured. It applies at every source, because the jitter is the instrument's and not
+the code's - V8 compiles one more nested block lazily in one run than the other - and it widens only
+from a pair of runs at one source, never from a run being judged. Every run prints what it excuses
+as a number and a share, and with no pair recorded yet the tolerance is zero and the line says so.
 
 One range in this repository is known to be a V8 attribution artefact rather than unreached code -
 app.js line 83, `renderDay`'s `if (!day) return;`, recorded above - and it sits inside the floor
