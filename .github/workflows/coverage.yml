@@ -97,4 +97,4 @@ jobs:
           # origin for this step only and is never written to a remote that outlives the job.
           git config --local "url.https://x-access-token:${GITHUB_TOKEN}@github.com/.insteadOf" "https://github.com/"
           test -f app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
-          COVERAGE_ROOT="$PWD" sh ci/record-coverage.sh python3 "$RUNNER_TEMP/coverage_point.py" --jacoco app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
+          COVERAGE_ROOT="$PWD" sh ci/record-coverage.sh python3 "$RUNNER_TEMP/coverage_point.py" --jacoco app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml --source-path app/src/main/java
